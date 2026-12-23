@@ -57,7 +57,6 @@ fn wrapping(password: &str, prefix: &[u8]) -> Result<Key> {
     Ok(out)
 }
 
-#[derive(Clone)]
 pub struct Keys {
     pub id: [u8; 16],
     master: Key,

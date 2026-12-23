@@ -165,18 +165,31 @@ impl Vault {
     }
 }
 
-pub fn create(path: &Path, password: &str, chunked: bool) -> Result<()> {
+fn create_vault(path: &Path, password: &str, chunked: bool, job: &Job) -> Result<Vault> {
     let _guard = lock(path)?;
     space(path, 4096)?;
+    ensure!(!path.try_exists()?, "exists");
     let keys = Keys::fresh()?;
     let header = keys.wrap(password)?;
-    Keys::unlock(&header, password)?;
-    Writer::new(path, chunked, false)?.commit(
-        &header,
-        &encode(&keys, &[])?,
-        &keys,
-        &Progress::default().begin(),
-    )
+    job.check()?;
+    // Verify the actual wrapped key can authenticate the initial manifest.
+    let manifest = encode(&keys, &[])?;
+    let unlocked = Keys::unlock(&header, password)?;
+    job.check()?;
+    Writer::new(path, chunked, false)?.commit(&header, &manifest, &unlocked, job)?;
+    Ok(Vault {
+        path: path.to_owned(),
+        header,
+        manifest,
+        entries: Vec::new(),
+        keys: unlocked,
+        chunked,
+        readonly: false,
+    })
+}
+
+pub fn create(path: &Path, password: &str, chunked: bool) -> Result<()> {
+    create_vault(path, password, chunked, &Progress::default().begin()).map(drop)
 }
 pub fn list(path: &Path, password: &str) -> Result<Vec<Entry>> {
     Ok(Vault::load(path, password)?.entries)
@@ -187,8 +200,12 @@ pub fn verify(path: &Path, password: &str) -> Result<()> {
 pub fn export(path: &Path, password: &str, destination: &Path) -> Result<()> {
     Vault::load(path, password)?.export(destination, &[], None, &Progress::default().begin())
 }
-fn command(path: &Path, password: &str, request: Request) -> Result<()> {
-    Vault::load(path, password)?.edit(&request, None, &Progress::default().begin())
+fn command(path: &Path, password: &str, mut request: Request) -> Result<()> {
+    use zeroize::Zeroize;
+    let result = Vault::load(path, password)
+        .and_then(|mut v| v.edit(&request, None, &Progress::default().begin()));
+    request.next.zeroize();
+    result
 }
 pub fn convert(path: &Path, password: &str, destination: &Path, chunked: bool) -> Result<()> {
     command(

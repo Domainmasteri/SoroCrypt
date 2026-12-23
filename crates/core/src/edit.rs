@@ -275,7 +275,8 @@ impl Vault {
             }
             "change-password" => {
                 header = self.keys.wrap(&r.next)?;
-                Keys::unlock(&header, &r.next)?;
+                let changed = Keys::unlock(&header, &r.next)?;
+                decode(&changed, &self.manifest)?;
             }
             "convert" => {}
             _ => anyhow::bail!("invalid"),
@@ -367,6 +368,7 @@ impl Vault {
                 )?;
                 job.add(n);
             }
+            job.check()?;
             if let Some(mut file) = file {
                 ensure!(file.read(&mut [0])? == 0, "changed");
             } else {

@@ -20,3 +20,7 @@ bindings = ["uniffi/cli"]
 name = "bindgen"
 path = "src/bindgen.rs"
 required-features = ["bindings"]
+
+[dev-dependencies]
+tempfile = "3.27"
+hex = "0.4"

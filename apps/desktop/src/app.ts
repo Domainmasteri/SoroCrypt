@@ -202,6 +202,8 @@ async function run(op:string,args:Params={}){
   if(busy)return;
   busy=true;updateButtons();input("submit").disabled=true;
   const version=epoch,startTime=performance.now();
+  const disable=Array.from(document.querySelectorAll<HTMLInputElement>("#login input,#login button,#homeNav button,#language"));
+  disable.forEach(el=>el.disabled=true);
   get("progress").hidden=false;status("busy");text("rate","");
   const meter=document.querySelector("progress")!;meter.removeAttribute("value");
   const timer=setInterval(async()=>{
@@ -232,6 +234,7 @@ async function run(op:string,args:Params={}){
   }catch{if(version===epoch)status("error",true);}
   finally{
     clearInterval(timer);
+    disable.forEach(el=>el.disabled=false);
     if(version===epoch){busy=false;input("submit").disabled=false;get("progress").hidden=true;updateButtons();void previews();}
   }
 }
@@ -353,6 +356,9 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Delete"||e.key==="F2")document.querySelector<HTMLButtonElement>(e.key==="Delete"?'[data-op="delete"]':'[data-op="rename"]')!.click();
 });
 window.addEventListener("pagehide",lock);
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden&&state)lock();
+});
 void window.__TAURI__.event.listen("tauri://drag-drop",async e=>{
   if(state&&!busy&&!state.readonly&&await ask("import",[],String(e.payload.paths.length)))await run("import",{other:folder,paths:e.payload.paths});
 });

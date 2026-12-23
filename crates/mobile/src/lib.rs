@@ -43,3 +43,50 @@ pub fn dispatch(body: String, streams: Box<dyn Streams>) -> String {
 pub fn lock_vault() {
     ENGINE.lock();
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{json, Value};
+    struct Sink;
+    impl Streams for Sink {
+        fn open_input(&self, _: String) -> bool {
+            false
+        }
+        fn read_block(&self, _: u32) -> Vec<u8> {
+            vec![]
+        }
+        fn create_entry(&self, _: String, _: bool) -> bool {
+            true
+        }
+        fn write_block(&self, bytes: Vec<u8>) -> bool {
+            bytes == "päivää 🌲".as_bytes()
+        }
+        fn close_stream(&self) -> bool {
+            true
+        }
+    }
+    fn run(body: Value) -> Value {
+        serde_json::from_str(&dispatch(body.to_string(), Box::new(Sink))).unwrap()
+    }
+    #[test]
+    fn mobile_bridge_interop() {
+        let dir = tempfile::tempdir().unwrap();
+        let fixture = dir.path().join("fixture.soro");
+        std::fs::write(
+            &fixture,
+            hex::decode(include_str!("../../../tests/v1.hex").trim()).unwrap(),
+        )
+        .unwrap();
+        let response = run(json!({"op":"open","path":fixture,"password":"fixture only"}));
+        let id = &response["session"];
+        assert_eq!(run(json!({"op":"export","session":id}))["count"], 1);
+        let copy = dir.path().join("copy");
+        assert_eq!(
+            run(json!({"op":"convert","session":id,"other":copy,"chunked":true}))["count"],
+            1
+        );
+        lock_vault();
+        sorocrypt_core::verify(&copy, "fixture only").unwrap();
+    }
+}

@@ -133,11 +133,12 @@ impl Engine {
             if matches!(r.op.as_str(), "open" | "create") {
                 *state = None;
                 let path = Path::new(&r.path);
-                if r.op == "create" {
-                    ensure!(!path.try_exists()?, "exists");
-                    create(path, &r.password, r.chunked)?;
-                }
-                let mut vault = Vault::load(path, &r.password)?;
+                let mut vault = if r.op == "create" {
+                    create_vault(path, &r.password, r.chunked, &job)?
+                } else {
+                    Vault::load(path, &r.password)?
+                };
+                job.check()?;
                 vault.readonly = r.readonly;
                 *state = Some(Active {
                     id: new_id()?,
@@ -151,6 +152,7 @@ impl Engine {
                     && (matches!(r.op.as_str(), "open" | "create") || active.id == r.session),
                 "locked"
             );
+            job.check()?;
             let v = &mut active.vault;
             if r.op != "preview" {
                 *self.last.lock().unwrap() = Some(Instant::now());
