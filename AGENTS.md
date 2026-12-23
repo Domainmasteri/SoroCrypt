@@ -7,3 +7,5 @@ Read ROADMAP.md, SECURITY.md and FORMAT.md before changing the core. Current tar
 * Keep locales in sync. Run python3 scripts/locales.py, python3 tests/locales.py and python3 tests/fixture.py. See CONTRIBUTING.md for Rust and desktop commands.
 * The initial environment had no cargo, rustc, webview or registry access. Review actual tool availability anew. Run both Rust builds and commit reviewed locks when available. Do not infer platform support from source or fixture checks.
 * Update ROADMAP.md and this handoff when scope or verification changes. Keep local commits focused. No release, license selection or force-push without owner direction.
+
+* Android signing integration is staged in apps/android/gradle. Apply it when creating the app module. Use SOROCRYPT_SIGNING_PROPERTIES only in trusted builds and never print, create, copy or alter signing material.

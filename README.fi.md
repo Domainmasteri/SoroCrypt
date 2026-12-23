@@ -33,3 +33,5 @@ npm start
 5. Valitse **Vie kaikki** ja anna uuden kansion polku. Viedyt tiedostot ovat salaamattomia. Tarkista tiedostojen sisältö.
 
 Käytä omassa hallinnassasi olevia paikallisia hakemistoja. Keskeytynyt vienti voi jättää osittaisia tiedostoja. Älä poista lähdettä. Katso [turvarajoitukset](SECURITY.md) ja [jatkosuunnitelma](ROADMAP.md).
+
+Androidin allekirjoitusohje on [Android-hakemistossa](apps/android/README.md). Sovellusmoduuli puuttuu vielä.

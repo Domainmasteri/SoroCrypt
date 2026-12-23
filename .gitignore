@@ -5,3 +5,15 @@ apps/desktop/src-tauri/gen/
 *.soro
 *.soro.lock
 __pycache__/
+
+# External Android signing material
+keystore.properties
+*.jks
+*.p12
+*.keystore
+*.pfx
+*.apk
+*.aab
+local.properties
+.gradle/
+build/

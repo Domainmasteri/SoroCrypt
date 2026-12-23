@@ -12,3 +12,5 @@ Implemented in source: Rust single and chunked local layouts, authenticated mani
 4. Android Compose and UniFFI, then storage backends, conflict-safe hybrid sync and independent backups per ARCHITECTURE.md.
 5. Native mounts, sharing, platform disk management in isolated images, iOS and macOS integration.
 6. Independent review, remediation, compatibility and restoration evidence, signed builds and updates before stable release.
+
+Android signing preparation is documented in [apps/android](apps/android/README.md). The application module and native build tests remain outstanding.
