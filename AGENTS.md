@@ -2,6 +2,7 @@
 
 Read ROADMAP.md, SECURITY.md and FORMAT.md before changing the core. Current target is 0.1.0-alpha. Start by checking status and preserving local changes. Keep source and technical docs in English. Report to the project owner in Finnish.
 
+* Keep builds on the server. Use scripts/install-server.sh --check and scripts/build-server.sh. Do not re-enable GitHub Actions without owner approval.
 * Use only synthetic fixtures. No production services, real disks, real secrets, password arguments, telemetry or plaintext vault staging.
 * Keep all client cryptography in Rust. Never bypass authentication or silently overwrite exports. Keep old compatibility fixtures and document format changes.
 * Keep locales in sync. Run python3 scripts/locales.py, python3 tests/locales.py and python3 tests/fixture.py. See CONTRIBUTING.md for Rust and desktop commands.

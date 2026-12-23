@@ -4,6 +4,19 @@
 
 SoroCrypt käsittelee tiedostot paikallisesti. Sovellus ei tarvitse tiliä, palvelinta tai verkkoyhteyttä käytön aikana. Kielet ovat saksa, suomi, espanja, ruotsi ja englanti. [Käännöksiin ja kehitykseen osallistuminen](CONTRIBUTING.md).
 
+## Rakentaminen Ubuntu 24.04 -palvelimella
+
+GitHub Actions -työnkulut on poistettu. Aja seuraavat komennot omalla käyttäjätunnuksellasi SoroCrypt-hakemistossa. Ensimmäinen komento asentaa molempien projektien työkalut, pyytää sudo-oikeuksia paketteihin ja kysyy Android-lisenssien hyväksyntää. Asennuksen voi ajaa uudelleen. Ympäristö tallentuu tiedostoon `~/.config/sorola/build-env.sh`, jonka skripti ottaa käyttöön uusissa Bash-istunnoissa.
+
+```bash
+bash scripts/install-server.sh
+bash scripts/install-server.sh --check
+bash scripts/build-server.sh cli
+bash scripts/build-server.sh desktop
+```
+
+Rakennusskriptit lataavat ympäristön itse. Työpöytäkomento tuottaa Linux-ohjelman ilman asennuspakettia. Android-sovellusmoduuli puuttuu vielä. Palvelinajot eivät sisällä kaikkia aiempia alusta- ja turvallisuustarkistuksia.
+
 ## Kokeile komentorivillä
 
 Asenna ajantasainen vakaa Rust ja käännä projektin juuressa. Ensimmäinen käännös tarvitsee verkkoyhteyden riippuvuuksia varten.
