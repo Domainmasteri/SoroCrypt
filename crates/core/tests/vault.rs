@@ -74,3 +74,48 @@ fn link_and_lock() -> anyhow::Result<()> {
     assert!(change_password(&path, PW, NEW).is_err());
     verify(&path, PW)
 }
+
+#[test]
+fn failed_operations_leave_original_intact() -> anyhow::Result<()> {
+    let dir = tempdir()?;
+    let path = dir.path().join("vault");
+    let source = dir.path().join("source");
+    fs::write(&source, b"synthetic bytes")?;
+    create(&path, PW, true)?;
+    import(&path, PW, &source)?;
+    let before = fs::read(path.join("index"))?;
+    assert!(import(&path, PW, &source).is_err());
+    assert_eq!(before, fs::read(path.join("index"))?);
+    let id = list(&path, PW)?[0].blocks[0].clone();
+    let block = fs::read(path.join(&id))?;
+    change_password(&path, PW, NEW)?;
+    assert_eq!(block, fs::read(path.join(&id))?);
+    fs::write(path.join(id), vec![0; block.len()])?;
+    let target = dir.path().join("failed.soro");
+    assert!(convert(&path, NEW, &target, false).is_err());
+    assert!(!target.exists());
+    Ok(())
+}
+
+#[test]
+#[ignore = "large synthetic tree benchmark"]
+fn large_tree() -> anyhow::Result<()> {
+    let root = tempdir()?;
+    let vault = root.path().join("benchmark.soro");
+    let tree = root.path().join("tree");
+    fs::create_dir(&tree)?;
+    for i in 0..2000 {
+        fs::write(tree.join(i.to_string()), i.to_string())?;
+    }
+    fs::File::create(tree.join("large"))?.set_len(512 * 1024 * 1024)?;
+    let start = std::time::Instant::now();
+    create(&vault, PW, true)?;
+    let created = start.elapsed();
+    import(&vault, PW, &tree)?;
+    let imported = start.elapsed();
+    verify(&vault, PW)?;
+    eprintln!("create {created:?}, import + verify {:?}, verify {:?}",
+        imported - created, start.elapsed() - imported);
+    assert_eq!(list(&vault, PW)?.len(), 2002);
+    Ok(())
+}

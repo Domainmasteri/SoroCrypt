@@ -29,7 +29,10 @@ fn encode(keys: &Keys, entries: &[Entry]) -> Result<Vec<u8>> {
 
 impl Vault {
     fn load(path: &Path, password: &str) -> Result<Self> {
-        let mut reader = Reader::new(path)?;
+        Self::from_reader(Reader::new(path)?, password)
+    }
+
+    fn from_reader(mut reader: Reader, password: &str) -> Result<Self> {
         let mut header = vec![0; HEADER];
         reader.stream.read_exact(&mut header)?;
         let keys = Keys::unlock(&header, password)?;
@@ -76,10 +79,16 @@ impl Vault {
 }
 
 fn lock(path: &Path) -> Result<File> {
+    ensure!(!path.is_symlink());
     let mut name = path.file_name().context("missing vault name")?.to_owned();
     name.push(".lock");
+    let sidecar = parent(path).join(name);
+    if sidecar.try_exists()? {
+        ensure!(fs::symlink_metadata(&sidecar)?.is_file());
+    }
+    ensure!(!sidecar.is_symlink());
     let file = File::options().create(true).truncate(false).write(true)
-        .open(parent(path).join(name))?;
+        .open(sidecar)?;
     file.try_lock()?;
     Ok(file)
 }
@@ -88,7 +97,7 @@ pub fn create(path: &Path, password: &str, chunked: bool) -> Result<()> {
     let _guard = lock(path)?;
     let keys = Keys::fresh()?;
     let header = keys.wrap(password)?;
-    Writer::new(path, chunked, false)?.commit(&header, &encode(&keys, &[])?)
+    Writer::new(path, chunked, false)?.commit(&header, &encode(&keys, &[])?, password)
 }
 
 pub fn list(path: &Path, password: &str) -> Result<Vec<Entry>> {
@@ -119,7 +128,7 @@ pub fn convert(path: &Path, password: &str, destination: &Path, chunked: bool) -
     let _guard = lock(destination)?;
     let mut writer = Writer::new(destination, chunked, false)?;
     vault.walk(Some((&mut writer, false)), None)?;
-    writer.commit(&vault.header, &vault.manifest)?;
+    writer.commit(&vault.header, &vault.manifest, password)?;
     verify(destination, password)
 }
 
@@ -129,8 +138,7 @@ pub fn change_password(path: &Path, password: &str, new: &str) -> Result<()> {
     let header = vault.keys.wrap(new)?;
     let mut writer = Writer::new(path, vault.reader.directory.is_some(), true)?;
     vault.walk(Some((&mut writer, true)), None)?;
-    writer.commit(&header, &vault.manifest)?;
-    verify(path, new)
+    writer.commit(&header, &vault.manifest, new)
 }
 
 fn append(vault: &mut Vault, writer: &mut Writer, source: &Path, prefix: &str, depth: usize) -> Result<()> {
@@ -179,6 +187,5 @@ pub fn import(path: &Path, password: &str, source: &Path) -> Result<()> {
     vault.walk(Some((&mut writer, true)), None)?;
     append(&mut vault, &mut writer, source, "", 1)?;
     let manifest = encode(&vault.keys, &vault.entries)?;
-    writer.commit(&vault.header, &manifest)?;
-    verify(path, password)
+    writer.commit(&vault.header, &manifest, password)
 }

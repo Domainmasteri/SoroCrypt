@@ -81,7 +81,7 @@ impl Writer {
         Ok(())
     }
 
-    pub fn commit(self, header: &[u8], manifest: &[u8]) -> Result<()> {
+    pub fn commit(self, header: &[u8], manifest: &[u8], password: &str) -> Result<()> {
         let target = index(&self.path, self.body.is_none());
         let dir = parent(&target);
         let mut stage = NamedTempFile::new_in(dir)?;
@@ -92,6 +92,12 @@ impl Writer {
             std::io::copy(&mut body.reopen()?, &mut stage)?;
         }
         stage.as_file().sync_all()?;
+        // Authenticate the actual staged bytes before replacing any existing index.
+        let staged = Reader {
+            stream: BufReader::new(stage.reopen()?),
+            directory: self.body.is_none().then(|| self.path.clone()),
+        };
+        crate::Vault::from_reader(staged, password)?.walk(None, None)?;
         if self.replace {
             stage.persist(&target)?;
         } else {

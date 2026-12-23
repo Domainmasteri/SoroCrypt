@@ -59,7 +59,7 @@ fn main() -> ExitCode {
         serde_json::from_str(include_str!(concat!(env!("OUT_DIR"), "/locales.json"))).unwrap();
     let mut args: Vec<_> = env::args().skip(1).collect();
     let language = if args.len() >= 2 && args[0] == "--lang" {
-        args.drain(..2).last().unwrap()
+        args.drain(..2).next_back().unwrap()
     } else {
         ["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|k| env::var(k).ok())
             .find(|s| !s.is_empty()).unwrap_or_default()
