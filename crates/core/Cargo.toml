@@ -1,0 +1,22 @@
+[package]
+name = "sorocrypt-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+anyhow = "1"
+argon2 = { version = "0.5.3", features = ["zeroize"] }
+chacha20poly1305 = "0.10.1"
+getrandom = "0.4"
+hkdf = "0.12.4"
+sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3.27"
+zeroize = "1.9"
+
+[dev-dependencies]
+proptest = "1"
+hex = "0.4"
