@@ -18,12 +18,13 @@ Invoke-Checked rustup @('target','add',$target)
 Invoke-Checked cargo @('test','--workspace','--release','--locked')
 Invoke-Checked cargo @('build','--release','--locked','--target',$target)
 $dest = New-Item -ItemType Directory -Force artifacts/0.2.0-alpha
+$config = $null
 Push-Location apps/desktop
 try {
     Invoke-Checked npm.cmd @('ci')
     Invoke-Checked node @('node_modules/typescript/bin/tsc')
     Invoke-Checked python @('../../scripts/locales.py','--build')
-    $config = Join-Path (Get-Location) 'build-windows.json'
+    $config = Join-Path (Get-Location) ("build-" + [guid]::NewGuid().ToString() + ".json")
     '{"build":{"beforeBuildCommand":""}}' | Set-Content -Encoding ascii $config
     Invoke-Checked npm.cmd @('run','desktop','--','--target',$target,'--bundles','nsis,msi','--config',$config)
     $out = "src-tauri/target/$target/release"

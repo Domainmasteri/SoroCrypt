@@ -3,12 +3,14 @@ name = "sorocrypt-desktop"
 version = "0.2.0-alpha"
 edition = "2021"
 publish = false
+authors = ["SoroCrypt contributors"]
+description = "Offline encrypted vaults for files and folders"
 
 [build-dependencies]
-tauri-build = "2"
+tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = "2"
+tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 sorocrypt-core = { path = "../../../crates/core" }
 zeroize = "1.9"

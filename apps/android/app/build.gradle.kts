@@ -14,7 +14,12 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "0.2.0-alpha"
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        ndk {
+            abiFilters += "arm64-v8a"
+            if (System.getenv("SOROCRYPT_EXTRA_ABIS") == "1") {
+                abiFilters += listOf("armeabi-v7a", "x86_64")
+            }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
