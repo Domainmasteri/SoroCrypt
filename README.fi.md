@@ -1,6 +1,6 @@
 # SoroCrypt
 
-**Kehitysversio 0.1.0-alpha.** Rust-käännöstä ja työpöytäsovellusta ei ole vielä varmennettu. Käytä vain keinotekoista testiaineistoa. Pidä alkuperäiset tallessa.
+**Kehitysversio 0.2.0-alpha.** Ohjelmistoa ei ole auditoitu. Käytä vain keinotekoista testiaineistoa. Pidä alkuperäiset tallessa.
 
 SoroCrypt käsittelee tiedostot paikallisesti. Sovellus ei tarvitse tiliä, palvelinta tai verkkoyhteyttä käytön aikana. Kielet ovat saksa, suomi, espanja, ruotsi ja englanti. [Käännöksiin ja kehitykseen osallistuminen](CONTRIBUTING.md).
 
@@ -11,11 +11,13 @@ GitHub Actions -työnkulut on poistettu. Aja seuraavat komennot omalla käyttäj
 ```bash
 bash scripts/install-server.sh
 bash scripts/install-server.sh --check
+bash scripts/fetch-server.sh
 bash scripts/build-server.sh cli
 bash scripts/build-server.sh desktop
+bash scripts/build-server.sh android-debug
 ```
 
-Rakennusskriptit lataavat ympäristön itse. Työpöytäkomento tuottaa Linux-ohjelman ilman asennuspakettia. Android-sovellusmoduuli puuttuu vielä. Palvelinajot eivät sisällä kaikkia aiempia alusta- ja turvallisuustarkistuksia.
+Rakennusskriptit lataavat ympäristön itse. Valmiit paketit ja tarkistussummat kerätään hakemistoon `artifacts/0.2.0-alpha/`. Komento `all` ohittaa release-allekirjoituksen. Windowsissa käytä `scripts/build-windows.ps1`-skriptiä Visual Studion x64-kehitysympäristössä. Palvelinajot eivät sisällä kaikkia aiempia alusta- ja turvallisuustarkistuksia.
 
 ## Kokeile komentorivillä
 
@@ -39,12 +41,10 @@ npm install
 npm start
 ```
 
-1. Valitse kieli ja **Luo holvi**. Anna uusi polku nimineen, esimerkiksi omaan testihakemistoosi päättyvä polku `koe.soro`. Valitse yksi tiedosto tai kansioon tallennettavat lohkot ja anna pitkä, yksilöllinen salasana kahdesti.
-2. Valitse **Tuo tiedosto tai kansio**. Valitse olemassa oleva holvi ja testikansio. Samannimisiä kohteita ei korvata.
-3. Tarkista tiedostolista ja suorita **Tarkista eheys**. Listaus tarkistaa vain hakemiston.
-4. Valitse **Muunna kopio**. Anna uusi kohde ja valitse toinen tallennustapa. Lohkokansio ei käynnistä pilvisynkronointia.
-5. Valitse **Vie kaikki** ja anna uuden kansion polku. Viedyt tiedostot ovat salaamattomia. Tarkista tiedostojen sisältö.
+1. Valitse kieli, **Luo holvi**, tallennuskansio ja nimi. Valitse yksi tiedosto tai lohkokansio. Luo pitkä yksilöllinen salasana ja säilytä se turvallisesti.
+2. Tuo tiedostoja tai kansio avoimeen hakemistoon. Selaa sisältöä, valitse tiedostoja ja vie ne uuteen kansioon. Viedyt tiedostot ovat salaamattomia. Tarkista tulos ennen käyttöä.
+3. **Muunna kopio** jättää alkuperäisen holvin auki. Lukitse ja avaa uusi kopio erikseen. Tarkista eheys. Salasanan vaihtaminen koskee vain käsiteltävää kopiota.
+4. Lukitse painikkeella tai Ctrl+L. Oletusaika on viisi minuuttia. Lukitus pyytää käynnissä olevan toiminnon keskeytystä. Jo tallennetut muutokset jäävät voimaan.
+5. Jos sallit viimeisimpien holvien ja suosikkien tallennuksen, polut tallentuvat paikallisesti salaamattomina. Poista suostumus asetuksista tyhjentääksesi luettelot.
 
-Käytä omassa hallinnassasi olevia paikallisia hakemistoja. Keskeytynyt vienti voi jättää osittaisia tiedostoja. Älä poista lähdettä. Katso [turvarajoitukset](SECURITY.md) ja [jatkosuunnitelma](ROADMAP.md).
-
-Androidin allekirjoitusohje on [Android-hakemistossa](apps/android/README.md). Sovellusmoduuli puuttuu vielä.
+[Android ja OnePlus vaiheittain](docs/TESTAUSOHJE.md) · [Androidin rakentaminen ja allekirjoitus](apps/android/README.md) · [Turvarajoitukset](SECURITY.md)

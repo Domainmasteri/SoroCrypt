@@ -2,11 +2,17 @@
 
 [Suomeksi](README.fi.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md)
 
-**0.1.0-alpha development source. Unverified Rust build, no independent audit. Use disposable synthetic data only. Keep the originals.**
+**0.2.0-alpha. No independent audit. Use disposable synthetic data only. Keep the originals.**
 
 SoroCrypt is an offline vault tool for local files and folders. A single file and a directory of encrypted objects share one format. Copying that directory to remote storage is up to you. No account, telemetry or network service is required at runtime.
 
-The CLI and Tauri desktop share [the same catalog](locales) in Deutsch, English, Español, Suomi and Svenska. The desktop follows the system theme and offers light and dark overrides. It remembers only language and theme. Choose a vault path, a storage layout and a long unique passphrase. The minimum is 12 characters. No password reset is available.
+The CLI and Tauri desktop share [the same catalog](locales) in Deutsch, English, Español, Suomi and Svenska. The desktop follows the system theme and offers light and dark overrides. Vault paths are saved only with opt-in. Disable history to remove recent and favorite paths. Choose a vault path, a storage layout and a long unique passphrase. The minimum is 12 characters. No password reset is available.
+
+## Server builds
+
+Run `bash scripts/install-server.sh --check` and `bash scripts/fetch-server.sh` on Ubuntu 24.04 x86-64. The server scripts use project-local caches under .cache. Use `bash scripts/build-server.sh MODE` with check, cli, desktop, android-debug, android-release, windows or all. The all mode runs sequentially and excludes release signing. Only trusted builds should have access to signing material. Run `bash scripts/install-server.sh --audit-tools` separately to install cargo-audit and cargo-deny. GitHub Actions remains disabled.
+
+See [Android build instructions](apps/android/README.md), [OnePlus test guide](docs/TESTAUSOHJE.md) and [inactive update design](docs/UPDATES.md). On Windows run scripts/build-windows.ps1 from an x64 Visual Studio Developer PowerShell with C++ tools, Windows SDK, WebView2, Python, Node and stable Rust MSVC. Linux cross-builds need cargo-xwin, a configured MSVC target and NSIS. Check tool licensing before installing. Successful builds go to artifacts/0.2.0-alpha with SHA256SUMS. Check BUILD-REPORT.md and TEST-REPORT.md for actual evidence.
 
 ## Build and try
 
@@ -31,18 +37,18 @@ cmp local.soro restored.soro
 diff -r sample output/sample
 ```
 
-Each invocation reopens the vault and prompts on the terminal. Use `--lang es` before the command to override the locale. The CLI lists byte counts and paths. Use a new destination for export or conversion. Import adds the selected file or entire tree under its original base name. Duplicate paths are rejected. Listing authenticates the directory only. Run verify to read every referenced block.
+Each invocation reopens the vault and prompts on the terminal. Use `--lang es` before the command to override the locale. The CLI lists byte counts and paths. Use a new destination for export or conversion. Import adds each selected file or tree under its original base name. Duplicate paths are rejected. Listing authenticates the directory only. Run verify to read every referenced block.
 
 For desktop install [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/), Node 22, npm and Python 3 (available as python3). Then run the following from the repository root.
 
 ```sh
 cd apps/desktop
-npm install
+npm ci
 npm start
-# For an unpackaged build
+ # For local packaging
 npm run desktop
 ```
 
-Use absolute paths in the desktop app. Choose File for a single vault or Folder for a chunked vault. Enter a new path for export, even when using the save dialog. Listing shows decrypted paths until cleared or after three minutes of input inactivity. Clearing the view does not cancel a running operation.
+Use absolute paths in the desktop app. Choose File for a single vault or Folder for a chunked vault. Enter a new path for export, even when using the save dialog. An unlocked session expires after five minutes without input. Locking invalidates the session and requests cooperative cancellation. A write already published stays committed. Use Ctrl+L to lock, Ctrl+A to select visible entries, Ctrl+F to search, F2 to rename and Delete to request removal. Previews are optional and memory-only.
 
 Read [architecture](ARCHITECTURE.md), [format](FORMAT.md), [cryptography](CRYPTOGRAPHY.md) and [threat model](THREAT_MODEL.md) before experimenting. Project licensing is pending the owner's selection. See [license options](CONTRIBUTING.md#license).

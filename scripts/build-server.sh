@@ -24,7 +24,8 @@ dest="$PWD/artifacts/$version"
 mkdir -p "$dest" "$ANDROID_USER_HOME" "$XDG_CACHE_HOME"
 if [[ $mode != all ]]; then
   exec 9>.cache/build.lock
-  flock -n 9 || { echo 'Another build is running.' >&2; exit 1; }
+  if ! flock -n 9; then echo "Waiting for the previous SoroCrypt build…"; fi
+  flock -w 3600 9 || { echo 'Another build is still running.' >&2; exit 1; }
 fi
 finish() {
   local rc=$?
@@ -53,6 +54,7 @@ case "$mode" in
     python3 tests/locales.py
     python3 tests/fixture.py
     python3 tests/updates.py
+    python3 tests/check_sources.py
     cargo fmt --all -- --check
     cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check
     cargo test --workspace --locked --release
