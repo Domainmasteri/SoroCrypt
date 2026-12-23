@@ -1,0 +1,31 @@
+# Architecture
+
+The root workspace builds the CLI and core. Desktop is a separate Cargo root so command-line builds need no webview. Both call the same Rust functions. No networking, filesystem mounts or privileged services are required.
+
+| Component | Responsibility |
+|---|---|
+| crates/core/src/crypto.rs | Random generation, key derivation, record authentication and wrapping |
+| crates/core/src/format.rs | Portable path rules, block sizing, authenticated context |
+| crates/core/src/storage.rs | Local sequential reader and staged writer for both layouts |
+| crates/core/src/lib.rs | Operation lifetime, import, export, verified copies and password changes |
+| crates/cli | Locale detection, hidden terminal input, exit status |
+| apps/desktop | Tauri commands calling the core in a blocking worker, TypeScript DOM views |
+| locales | Shared build-time JSON, no remote translation requests |
+
+Each call unlocks independently. The GUI receives path, size and directory flags for listing. It does not receive master keys. Native dialogs supply paths. A single authenticated traversal feeds export, conversion and verification. Memory scales with directory metadata and a constant number of blocks. The serialized manifest is capped at 32 MiB. Building a new tree can use more memory before serialization.
+
+## Writes and recovery
+
+Cooperating writers take an exclusive sibling .lock file using the OS file lock. The empty file can remain after exit. Readers see immutable blocks and an opened index. New chunk objects use create-new names. The writer flushes records and authenticates a temporary index against its objects before publishing. The single-file writer spools encrypted blocks, assembles and authenticates a temporary file beside the target, then persists it. Keep room for two additional full single-file copies. Conversion reopens its destination and verifies again. Never remove the only source.
+
+Atomicity and directory durability depend on the filesystem. Interruption can leave unreferenced objects, lock files or temporary ciphertext. Failure after publication can still mean the new snapshot exists. Preserve all copies, check each with verify and export good snapshots to fresh paths. Retry failed conversions to a new name. Never merge partial objects or delete suspected orphans automatically. No repair, resume, free-space preflight or guarantee against power loss yet.
+
+## Future storage and sync protocol (design only)
+
+Separate object reads, conditional creates, immutable uploads and conditional head updates. Record backend capabilities for byte ranges, version tokens and consistency. For WebDAV, S3 and SFTP, require tested concurrency semantics before enabling writes. Transfer opaque blocks first, authenticate them, then conditionally publish an encrypted generation with parent IDs. Journal successful uploads for resume. When heads diverge, preserve both revisions and ask the user to resolve. Track deletions as tombstones until every participating device has acknowledged them. Keep backup retention independent of sync deletions. A trusted external head or per-device checkpoint is needed for rollback detection.
+
+## Platforms and extensions
+
+Linux, Windows and macOS builds need platform tests including case folding, Unicode normalization, path length, replacement semantics, permissions and reparse points. FAT32 single files must fit below 4 GiB. Prefer chunked storage there. No filesystem size detection yet. File timestamps, ACLs, hard links and extended attributes are outside v1.
+
+Future mobile clients should bind the core through UniFFI. Platform key stores must protect optional unlock credentials. Separate FUSE and native BitLocker, LUKS2 and FileVault adapters from the vault format. Use disposable disk images only. Sharing should re-encrypt selected entries with an independent package key wrapped per recipient. Never distribute a vault master.

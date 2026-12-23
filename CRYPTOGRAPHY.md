@@ -1,0 +1,13 @@
+# Key lifecycle and dependencies
+
+Argon2id v19 derives 32 bytes from UTF-8 password bytes with a random 16-byte salt using the second [RFC 9106 §4](https://www.rfc-editor.org/rfc/rfc9106.html#section-4) profile. No automatic calibration or parameter downgrade. [RustCrypto Argon2](https://docs.rs/argon2/0.5.3/argon2/) handles the KDF. The independent fixture measures one library call on its host. This is insufficient to size mobile workloads.
+
+The OS via getrandom supplies a fresh 32-byte master key at creation, IDs, salts and fresh random 24-byte nonces per seal. Random sampling avoids persistent counters across crashes and clones. Collision probability is nonzero. The password key wraps the master using [XChaCha20-Poly1305](https://docs.rs/chacha20poly1305/0.10.1/chacha20poly1305/). HKDF-SHA-256 with salt equal to vault ID and input equal to the master expands distinct 32-byte keys using ASCII info strings `directory` and `content`. See [HKDF](https://docs.rs/hkdf/0.12.4/hkdf/) and [RFC 5869 test case 1](https://www.rfc-editor.org/rfc/rfc5869.html#appendix-A.1). All integrity decisions use authenticated records. No separate unkeyed digest is required in v1. BLAKE3 for optional checksums remains deferred.
+
+A password change rewraps the same master with fresh salt and nonce. It preserves ciphertext and rewrites the single file physically. A previously captured header and its password still recover the master, including access to later blocks under that master. Conversion also preserves this relationship. Real rotation needs a fresh vault and re-encryption of all content. There is no in-place rotation or revocation of old copies.
+
+## Review inventory
+
+The selected RustCrypto API families (argon2 0.5, chacha20poly1305 0.10, hkdf 0.12, sha2 0.10) use MIT OR Apache-2.0 licensing. These compatible versions predate newer releases. Check upstream migration notes before changing them. Check the [RustSec database](https://rustsec.org/) against the resolved dependency graphs. [RUSTSEC-2019-0029](https://rustsec.org/advisories/RUSTSEC-2019-0029.html) discusses historical ChaCha20 counters and distinguishes the AEAD crate. This is not a full advisory review.
+
+Other direct dependencies cover entropy (getrandom), wiping (zeroize), terminal input (rpassword), serialization (serde and serde_json), errors (anyhow), staging (tempfile), tests (proptest and hex), desktop IPC and native dialogs (Tauri 2, tauri-plugin-dialog), TypeScript and Tauri CLI. Generate and review both Cargo.lock files and package-lock.json before distribution. Inspect exact licenses with cargo deny list and npm license metadata including transitive and platform dependencies. No complete license or security clearance yet.
