@@ -1,0 +1,14 @@
+{
+  "name": "sorocrypt-desktop",
+  "version": "0.1.0-alpha",
+  "private": true,
+  "scripts": {
+    "build": "tsc && python3 ../../scripts/locales.py --build",
+    "start": "tauri dev",
+    "desktop": "tauri build --no-bundle"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "typescript": "~5.9.3"
+  }
+}

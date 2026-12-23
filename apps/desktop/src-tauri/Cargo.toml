@@ -1,0 +1,15 @@
+[package]
+name = "sorocrypt-desktop"
+version = "0.1.0-alpha"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+tauri-plugin-dialog = "2"
+sorocrypt-core = { path = "../../../crates/core" }
+zeroize = "1.9"
+serde = { version = "1", features = ["derive"] }

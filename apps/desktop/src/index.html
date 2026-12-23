@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SoroCrypt</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <strong><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true">
+    <circle cx="18" cy="18" r="17" fill="#103a42"/>
+    <circle cx="18" cy="18" r="10" stroke="#81eed6" fill="none" stroke-width="2"/>
+    <path d="M18 18v6" stroke="#81eed6" stroke-width="3"/><circle cx="18" cy="17" r="3" fill="#81eed6"/>
+  </svg>SoroCrypt <small>0.1.0-alpha</small></strong>
+  <label><span data-t="language"></span><select id="language"></select></label>
+  <label><span data-t="theme"></span><select id="theme">
+    <option value="auto" data-t="auto"></option><option value="light" data-t="light"></option>
+    <option value="dark" data-t="dark"></option>
+  </select></label>
+</header>
+<main>
+  <aside><h2 data-t="actions"></h2><nav></nav><p data-t="local"></p></aside>
+  <section>
+    <p data-t="intro"></p>
+    <h1 id="heading"></h1>
+    <form autocomplete="off">
+      <fieldset id="inputs"></fieldset>
+      <div class="bar"><button class="primary" id="submit"></button>
+        <button type="button" id="clear" data-t="clear"></button></div>
+    </form>
+    <p role="status" id="status"></p>
+    <div id="results" hidden>
+      <div class="bar"><input id="query" type="search" autocomplete="off">
+        <button id="sort" data-t="sort"></button><button id="layout"></button></div>
+      <ul></ul>
+    </div>
+    <footer data-t="warning"></footer>
+  </section>
+</main>
+</body>
+</html>
