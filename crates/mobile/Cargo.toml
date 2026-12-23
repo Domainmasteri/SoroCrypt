@@ -10,6 +10,8 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 sorocrypt-core = { path = "../core" }
 uniffi = "0.29.4"
+serde_json = "1"
+zeroize = "1.9"
 
 [features]
 bindings = ["uniffi/cli"]
