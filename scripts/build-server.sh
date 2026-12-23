@@ -18,7 +18,7 @@ export CARGO_HOME="$PWD/.cache/cargo" GRADLE_USER_HOME="$PWD/.cache/gradle" npm_
 export CARGO_PROFILE_RELEASE_OPT_LEVEL=1 CARGO_PROFILE_RELEASE_DEBUG=0
 export ANDROID_USER_HOME="$PWD/.cache/android-home"
 export XDG_CACHE_HOME="$PWD/.cache/xdg"
-export ANDROID_SDK_HOME="$PWD/.cache/android-home"
+unset ANDROID_SDK_HOME
 version=0.2.0-alpha
 dest="$PWD/artifacts/$version"
 mkdir -p "$dest" "$ANDROID_USER_HOME" "$XDG_CACHE_HOME"
@@ -96,7 +96,7 @@ case "$mode" in
     if [[ $mode == android-release ]]; then
       SOROCRYPT_SIGNING_PROPERTIES="$signing" "${gradle[@]}" :app:assembleRelease
     else
-      "${gradle[@]}" :app:assembleDebug
+      "${gradle[@]}" --stacktrace :app:assembleDebug
     fi
     variant=${mode#android-}
     apk="app/build/outputs/apk/$variant/app-$variant.apk"
