@@ -32,3 +32,14 @@ dependencies {
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("net.java.dev.jna:jna:5.17.0@aar")
 }
+
+// Resolve actual AAR/JAR files, beyond the dependency report, for an offline build.
+tasks.register("prefetchAndroid") {
+    doLast {
+        listOf("debugCompileClasspath","debugRuntimeClasspath","releaseCompileClasspath",
+            "releaseRuntimeClasspath","kotlinCompilerClasspath","kotlinCompilerPluginClasspathDebug",
+            "kotlinCompilerPluginClasspathRelease","androidApis","androidJdkImage").forEach { name ->
+            configurations.findByName(name)?.takeIf { it.isCanBeResolved }?.resolve()
+        }
+    }
+}

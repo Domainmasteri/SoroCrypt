@@ -17,5 +17,5 @@ cargo fetch
 cargo fetch --manifest-path apps/desktop/src-tauri/Cargo.toml
 (cd apps/desktop && npm install --ignore-scripts --no-audit --no-fund)
 if [[ -f apps/android/settings.gradle.kts ]]; then
-  (cd apps/android && bash gradlew --no-daemon --max-workers=2 :app:dependencies)
+  (cd apps/android && bash gradlew --no-daemon --max-workers=2 :app:prefetchAndroid)
 fi

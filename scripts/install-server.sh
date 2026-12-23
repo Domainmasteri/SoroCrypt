@@ -5,8 +5,9 @@ trap 'echo "Asennus keskeytyi rivillä $LINENO. Korjaa yllä näkyvä virhe ja a
 die() { printf '%s\n' "$*" >&2; exit 1; }
 case "${1:-}" in
   --check) check_only=1 ;;
+  --audit-tools) check_only=2 ;;
   "") check_only=0 ;;
-  *) die "Käyttö: bash $0 [--check]" ;;
+  *) die "Käyttö: bash $0 [--check|--audit-tools]" ;;
 esac
 [[ $EUID != 0 ]] || die 'Aja tavallisena käyttäjänä. Skripti pyytää tarvittaessa sudo-oikeudet.'
 # Signing configuration is not needed during installation.
@@ -45,7 +46,7 @@ check_tools() {
   fi
   (( problem == 0 )) || return 1
   javac -version
-  sdkmanager --version
+  grep -m1 "^Pkg.Revision" "$ANDROID_HOME/cmdline-tools/latest/source.properties"
   apksigner version
   rustc +stable --version
   cargo +stable ndk --version
@@ -53,6 +54,15 @@ check_tools() {
   npm --version
   echo 'Rakennustyökalujen tarkistus valmis.'
 }
+if (( check_only == 2 )); then
+  export CARGO_BUILD_JOBS=2
+  renice 15 -p $$ >/dev/null
+  ionice -c3 -p $$
+  for tool in cargo-audit cargo-deny; do
+    command -v "$tool" >/dev/null || cargo +stable install "$tool" --locked
+  done
+  exit
+fi
 if (( check_only )); then
   trap - ERR
   check_tools
