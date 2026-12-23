@@ -13,7 +13,7 @@
     <circle cx="18" cy="18" r="17" fill="#103a42"/>
     <circle cx="18" cy="18" r="10" stroke="#81eed6" fill="none" stroke-width="2"/>
     <path d="M18 18v6" stroke="#81eed6" stroke-width="3"/><circle cx="18" cy="17" r="3" fill="#81eed6"/>
-  </svg>SoroCrypt <small>0.1.0-alpha</small></strong>
+  </svg>SoroCrypt <small>0.2.0-alpha</small></strong>
   <label><span data-t="language"></span><select id="language"></select></label>
   <label><span data-t="theme"></span><select id="theme">
     <option value="auto" data-t="auto"></option><option value="light" data-t="light"></option>
@@ -21,23 +21,72 @@
   </select></label>
 </header>
 <main>
-  <aside><h2 data-t="actions"></h2><nav></nav><p data-t="local"></p></aside>
-  <section>
+ <aside>
+  <div id="homeNav">
     <p data-t="intro"></p>
+    <button id="open" data-t="open"></button>
+    <button id="create" data-t="create"></button>
+    <details><summary data-t="settings"></summary>
+      <label><input id="remember" type="checkbox"><span data-t="remember"></span></label>
+    </details>
+    <details><summary data-t="help"></summary><p data-t="instructions"></p></details>
+    <div id="saved"></div>
+  </div>
+  <div id="side" hidden>
+    <button class="primary" data-t="lock" id="lock"></button>
+    <p id="info"></p>
+    <nav id="tree"></nav>
+    <button data-op="verify"></button><button data-op="convert"></button>
+    <button data-op="change-password"></button>
+  </div>
+  <p data-t="local"></p>
+ </aside>
+ <section>
+  <form id="login" autocomplete="off">
     <h1 id="heading"></h1>
-    <form autocomplete="off">
-      <fieldset id="inputs"></fieldset>
-      <div class="bar"><button class="primary" id="submit"></button>
-        <button type="button" id="clear" data-t="clear"></button></div>
-    </form>
-    <p role="status" id="status"></p>
-    <div id="results" hidden>
-      <div class="bar"><input id="query" type="search" autocomplete="off">
-        <button id="sort" data-t="sort"></button><button id="layout"></button></div>
-      <ul></ul>
+    <label id="location" for="path"></label>
+    <div class="bar"><input id="path" required spellcheck="false">
+      <button type="button" id="file" data-t="file"></button>
+      <button type="button" id="folder" data-t="folder"></button></div>
+    <div id="creation" hidden>
+      <label for="title" data-t="title"></label><input id="title">
+      <label for="storage" data-t="layout"></label>
+      <select id="storage"><option value="single" data-t="single"></option><option value="chunked" data-t="chunked"></option></select>
+      <p data-t="details"></p>
     </div>
-    <footer data-t="warning"></footer>
-  </section>
+    <label for="password" id="passwordLabel"></label>
+    <div class="bar"><input type="password" required id="password" autocomplete="off"><button type="button" id="generate" data-t="generate"></button></div>
+    <div id="confirmation" hidden>
+      <label><span data-t="strength"></span> <meter id="strength" min="0" max="4"></meter></label>
+      <label for="repeat" data-t="repeat"></label><input type="password" id="repeat" autocomplete="off">
+    </div>
+    <label><input type="checkbox" id="show"><span data-t="show"></span></label>
+    <label id="ro"><input type="checkbox" id="readonly"><span data-t="readonly"></span></label>
+    <button class="primary" id="submit"></button>
+  </form>
+  <div id="manager" hidden>
+    <h1 id="vaultName"></h1>
+    <div class="bar"><button id="back">←</button><button id="forward">→</button><button id="up">↑</button><nav id="crumbs"></nav></div>
+    <div class="bar"><input type="search" id="query" autocomplete="off">
+      <select id="sort"><option value="name" data-t="sort"></option><option value="size" data-t="size"></option><option value="type" data-t="type"></option></select>
+      <button id="layout"></button></div>
+    <div class="bar">
+      <button data-op="mkdir"></button><button data-op="files" class="primary"></button><button data-op="tree"></button>
+      <button data-op="selected"></button><button data-op="export"></button>
+      <button data-op="rename"></button><button data-op="move"></button><button data-op="delete"></button>
+    </div>
+    <div class="bar"><label><input id="all" type="checkbox"><span data-t="all"></span></label>
+      <label><input type="checkbox" id="previews"><span data-t="previews"></span></label><span id="amount"></span></div>
+    <ul id="items"></ul>
+  </div>
+  <div id="progress" hidden><progress></progress> <span id="rate"></span> <button id="cancel" data-t="cancel"></button></div>
+  <p role="status" id="status"></p>
+  <footer data-t="warning"></footer>
+ </section>
 </main>
-</body>
-</html>
+<dialog id="dialog"><form method="dialog" autocomplete="off">
+  <h2 id="question"></h2><div id="fields"></div>
+  <div class="bar"><button id="accept" class="primary" value="yes" data-t="ok"></button>
+  <button value="no" formnovalidate data-t="cancel"></button></div>
+</form></dialog>
+</body></html>

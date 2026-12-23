@@ -1,70 +1,39 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use serde::{Deserialize, Serialize};
-use sorocrypt_core as vault;
-use std::path::Path;
+use sorocrypt_core::{Engine,Request};
+use std::sync::Arc;
+use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
-use zeroize::Zeroizing;
 
-#[derive(Deserialize)]
-struct Request {
-    op: String,
-    path: String,
-    other: String,
-    password: String,
-    next: String,
-    chunked: bool,
-}
-
-#[derive(Serialize)]
-struct Item {
-    path: String,
-    size: u64,
-    directory: bool,
+#[tauri::command]
+async fn execute(engine:tauri::State<'_,Arc<Engine>>, request: Request) -> Result<serde_json::Value, ()> {
+    let core=engine.inner().clone();
+    tauri::async_runtime::spawn_blocking(move||core.execute(request,None)).await.map_err(|_|())
 }
 
 #[tauri::command]
-async fn execute(request: Request) -> Result<Vec<Item>, ()> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let pw = Zeroizing::new(request.password);
-        let new = Zeroizing::new(request.next);
-        let path = Path::new(&request.path);
-        let other = Path::new(&request.other);
-        match request.op.as_str() {
-            "create" => vault::create(path, &new, request.chunked),
-            "verify" => vault::verify(path, &pw),
-            "import" => vault::import(path, &pw, other),
-            "export" => vault::export(path, &pw, other),
-            "convert" => vault::convert(path, &pw, other, request.chunked),
-            "change-password" => vault::change_password(path, &pw, &new),
-            "list" => {
-                let entries = vault::list(path, &pw).map_err(|_| ())?;
-                return Ok(entries.into_iter().map(|e| Item {
-                    path: e.path, size: e.size, directory: e.directory,
-                }).collect());
-            }
-            _ => return Err(()),
-        }.map_err(|_| ())?;
-        Ok(Vec::new())
-    }).await.map_err(|_| ())?
+async fn choose(app:tauri::AppHandle, kind:String)->Vec<String>{
+    let dialog=app.dialog().file();
+    let files=match kind.as_str(){
+        "folder"=>dialog.blocking_pick_folder().map(|p|vec![p]),
+        "file"=>dialog.blocking_pick_file().map(|p|vec![p]),
+        "files"=>dialog.blocking_pick_files(),
+        "save"=>dialog.blocking_save_file().map(|p|vec![p]),
+        _=>None,
+    };
+    files.unwrap_or_default().into_iter().filter_map(|p|p.into_path().ok()?.to_str().map(str::to_owned)).collect()
 }
 
-#[tauri::command]
-async fn choose(app: tauri::AppHandle, kind: String) -> Option<String> {
-    let dialog = app.dialog().file();
-    let result = match kind.as_str() {
-        "folder" => dialog.blocking_pick_folder(),
-        "file" => dialog.blocking_pick_file(),
-        "save" => dialog.blocking_save_file(),
-        _ => None,
-    }?;
-    result.into_path().ok()?.to_str().map(str::to_owned)
-}
-
-fn main() {
+fn main(){
     tauri::Builder::default()
+        .manage(Engine::shared())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![execute, choose])
+        .invoke_handler(tauri::generate_handler![execute,choose])
+        .on_window_event(|window,event| {
+            if matches!(event,tauri::WindowEvent::Destroyed|tauri::WindowEvent::CloseRequested{..}){
+                window.state::<Arc<Engine>>().lock();
+            }
+        })
         .run(tauri::generate_context!())
         .expect("SoroCrypt");
 }

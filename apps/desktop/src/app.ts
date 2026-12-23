@@ -1,202 +1,359 @@
 export {};
-type Item = { path: string; directory: boolean; size: number };
-type Catalog = Record<string, Record<string, string>>;
+type Item = { path:string; size:number; directory:boolean };
+type Reply = { session:string; items:Item[]; size:number; count:number; chunked:boolean;
+  readonly:boolean; error?:string; text?:string; png?:string; done:number; total:number };
+type Params = Record<string,unknown>;
 declare global {
-  interface Window {
-    __TAURI__: { core: { invoke<T>(command: string, args: object): Promise<T> } };
-  }
+  interface Window {__TAURI__:{
+    core:{invoke<T>(cmd:string,args:Params):Promise<T>};
+    event:{listen(name:string,fn:(event:{payload:{paths:string[]}})=>void):Promise<unknown>};
+  }}
 }
-
-const catalogs: Catalog = await (await fetch("./locales.json")).json();
-const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const language = get<HTMLSelectElement>("language");
-const theme = get<HTMLSelectElement>("theme");
-const query = get<HTMLInputElement>("query");
-const list = document.querySelector("ul")!;
-const actions = ["create", "list", "import", "export", "convert", "verify", "change-password"];
-const t = (key: string) => catalogs[language.value][key] ?? catalogs.en[key];
-let op = "create";
-let files: Item[] = [];
-let ascending = true;
-let grid = false;
-let generation = 0;
-let idle: number;
-let busy = false;
-
-function message(key = "", error = false) {
-  get("status").classList.toggle("error", error);
-  get("status").textContent = key ? t(key) : "";
+const catalogs:Record<string,Record<string,string>>=await (await fetch("./locales.json")).json();
+const get=(id:string)=>document.getElementById(id)!;
+const input=(id:string)=>get(id) as HTMLInputElement;
+const text=(id:string,value:string)=>get(id).textContent=value;
+const language=input("language"),theme=input("theme"),query=input("query");
+const t=(key:string)=>catalogs[language.value][key]??catalogs.en[key]??tError();
+function tError():string{return catalogs.en.error;}
+const dialog=get("dialog") as HTMLDialogElement;
+const invoke=window.__TAURI__.core.invoke;
+const choose=(kind:string)=>invoke<string[]>("choose",{kind});
+const call=(op:string,args:Params={})=>invoke<Reply>("execute",{request:{op,session:state?.session??"",...args}});
+const parent=(path:string)=>path.split("/").slice(0,-1).join("/");
+const base=(path:string)=>path.split(/[\\/]/).pop()!;
+const join=(dir:string,name:string)=>dir?dir+"/"+name:name;
+const home=()=>state===null;
+let state:Reply|null=null;
+let creating=false, busy=false, grid=false, epoch=0, revision=0, idle=0, lastTouch=0;
+let folder="", history=[""], position=0, visible:Item[]=[];
+const selected=new Set<string>();
+const cache=new Map<string,Reply>();
+const writes=["files","tree","mkdir","move","rename","delete","change-password"];
+function status(key="",error=false){
+  text("status",key?t(key):"");
+  get("status").classList.toggle("error",error);
 }
-
-function reset() {
-  generation++;
-  files = [];
-  list.replaceChildren();
-  query.value = "";
-  get("results").hidden = true;
-  document.querySelectorAll<HTMLInputElement>("fieldset input").forEach(input => input.value = "");
-  message();
+function button(label:string,fn:()=>void){
+  const b=document.createElement("button");
+  b.type="button";b.textContent=label;b.onclick=fn;return b;
 }
-
-function restartTimer() {
+function bytes(n:number){
+  const i=Math.min(3,Math.max(0,Math.floor(Math.log2(n||1)/10)));
+  return (n/1024**i).toLocaleString(language.value,{maximumFractionDigits:1})+" "+["B","KiB","MiB","GiB"][i];
+}
+function activity(){
   clearTimeout(idle);
-  idle = window.setTimeout(reset, 180000);
+  idle=window.setTimeout(()=>lock(),300000);
+  if(state && Date.now()-lastTouch>5000){
+    lastTouch=Date.now();
+    const version=epoch;
+    void call("touch").then(reply=>{if(version===epoch&&reply.error==="locked")lock()});
+  }
 }
-for (const event of ["keydown", "pointerdown", "input"]) document.addEventListener(event, restartTimer);
-
-function field(id: string, key: string, kinds: string[] = []) {
-  const label = document.createElement("label");
-  label.htmlFor = id;
-  label.textContent = t(key);
-  const bar = document.createElement("div");
-  bar.className = "bar";
-  const input = document.createElement("input");
-  input.id = id;
-  input.required = true;
-  input.spellcheck = false;
-  input.type = kinds.length ? "text" : "password";
-  input.autocomplete = "off";
-  bar.append(input);
-  for (const kind of kinds) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = t(kind === "save" ? "choose" : kind);
-    button.onclick = async () => {
-      const current = generation;
-      const path = await window.__TAURI__.core.invoke<string | null>("choose", { kind });
-      if (path && current === generation) {
-        input.value = path;
-        input.dispatchEvent(new Event("input", { bubbles: true }));
+function clearPasswords(){
+  for(const id of ["password","repeat"]){input(id).value="";input(id).type="password";}
+  input("show").checked=false;
+  (get("strength") as HTMLMeterElement).value=0;
+}
+function lock(){
+  epoch++;revision++;state=null;busy=false;cache.clear();selected.clear();visible=[];
+  history=[""];position=0;folder="";query.value="";
+  dialog.close();get("fields").replaceChildren();
+  for(const id of ["items","crumbs","tree","info","vaultName","amount","question"])get(id).replaceChildren();
+  get("progress").hidden=true;
+  input("previews").checked=false;
+  clearTimeout(idle);
+  void call("lock");
+  start(false);status("locked");
+}
+function savedList(key:string):string[]{
+  try{return JSON.parse(localStorage.getItem(key)??"[]")}catch{return []}
+}
+function save(key:string,path:string,remove=false){
+  const paths=savedList(key).filter(p=>p!==path);
+  if(!remove)paths.unshift(path);
+  localStorage.setItem(key,JSON.stringify(paths.slice(0,10)));
+  saved();
+}
+function saved(){
+  const target=get("saved");target.replaceChildren();
+  if(!input("remember").checked)return;
+  for(const key of ["favorites","recent"]){
+    const paths=savedList(key);
+    if(!paths.length)continue;
+    const h=document.createElement("h2");h.textContent=t(key);target.append(h);
+    for(const path of paths){
+      const row=document.createElement("div");row.className="bar";
+      const b=button(base(path),()=>{start(false);input("path").value=path;input("password").focus()});
+      b.title=path;
+      const fav=savedList("favorites").includes(path);
+      const star=button(fav?"★":"☆",()=>save("favorites",path,fav));star.title=t("favorites");
+      row.append(b,star);target.append(row);
+    }
+  }
+}
+function start(create:boolean){
+  creating=create;clearPasswords();status();
+  input("path").value=input("title").value="";
+  input("readonly").checked=false;
+  get("side").hidden=get("manager").hidden=true;
+  get("homeNav").hidden=get("login").hidden=false;
+  for(const id of ["generate","creation","confirmation"])get(id).hidden=!create;
+  get("ro").hidden=get("file").hidden=create;
+  input("title").required=input("repeat").required=create;
+  input("submit").disabled=false;
+  for(const id of ["open","create"])get(id).setAttribute("aria-pressed",String((id==="create")===create));
+  text("location",t(create?"location":"vault"));
+  text("passwordLabel",t(create?"newPassword":"password"));
+  text("heading",t(create?"create":"open"));text("submit",get("heading").textContent!);saved();
+}
+function updateButtons(){
+  document.querySelectorAll<HTMLButtonElement>("[data-op]").forEach(b=>{
+    const op=b.dataset.op!;
+    b.disabled=busy||!!(state?.readonly&&writes.includes(op))||
+      (["rename","move"].includes(op)&&selected.size!==1)||
+      (["delete","selected"].includes(op)&&selected.size===0);
+  });
+  input("all").checked=visible.length>0&&selected.size===visible.length;
+  text("amount",selected.size+" / "+visible.length);
+}
+function go(path:string,push=true){
+  if(push&&folder!==path){history=history.slice(0,position+1);history.push(path);position++;}
+  folder=path;query.value="";selected.clear();render();
+}
+function icon(item:Item){
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
+  const path=document.createElementNS(svg.namespaceURI,"path");
+  path.setAttribute("fill","none");path.setAttribute("stroke","currentColor");path.setAttribute("stroke-width","1.7");
+  path.setAttribute("d",item.directory?"M2 5h8l2 3h10v12H2z":/\.(png|webp|jpe?g)$/i.test(item.path)?
+    "M3 4h18v16H3z M3 17l6-6 4 4 3-3 5 5 M15 8h2":"M5 2h10l4 4v16H5z M14 2v6h5 M8 12h8 M8 16h6");
+  svg.append(path);return svg;
+}
+let previewsRunning=false;
+async function previews(){
+  if(previewsRunning||busy||!grid||!input("previews").checked||!state)return;
+  previewsRunning=true;
+  const rev=revision;
+  try{
+    for(const el of Array.from(document.querySelectorAll<HTMLElement>("[data-preview]")).slice(0,20)){
+      if(rev!==revision||busy)return;
+      const path=el.dataset.preview!;
+      const result=cache.get(path)??await call("preview",{other:path});
+      if(rev!==revision||busy)return;
+      if(result.error)continue;
+      if(cache.size>=20)cache.delete(cache.keys().next().value!);
+      cache.set(path,result);
+      if(result.png){
+        const img=new Image();img.alt="";img.src="data:image/png;base64,"+result.png;el.append(img);
+      }else if(result.text){
+        const pre=document.createElement("pre");pre.textContent=result.text;el.append(pre);
       }
-    };
-    bar.append(button);
-  }
-  get("inputs").append(label, bar);
+    }
+  }finally{previewsRunning=false;if(rev!==revision)void previews();}
 }
-
-function render() {
-  reset();
-  document.documentElement.lang = language.value;
-  document.querySelectorAll<HTMLElement>("[data-t]").forEach(el => el.textContent = t(el.dataset.t!));
-  const nav = document.querySelector("nav")!;
-  nav.setAttribute("aria-label", t("actions"));
-  nav.replaceChildren();
-  for (const action of actions) {
-    const button = document.createElement("button");
-    button.textContent = t(action);
-    button.setAttribute("aria-pressed", String(action === op));
-    button.onclick = () => {
-      const path = get<HTMLInputElement>("path").value;
-      const reuse = op !== "create" && action !== "create";
-      op = action;
-      render();
-      if (reuse) get<HTMLInputElement>("path").value = path;
-      get("path").focus();
+function render(){
+  if(!state)return;
+  revision++;
+  get("side").hidden=get("manager").hidden=false;get("homeNav").hidden=get("login").hidden=true;
+  text("info",t(state.chunked?"chunked":"single")+" · "+state.count+" "+t("count")+" · "+bytes(state.size)+(state.readonly?" · "+t("readonly"):""));
+  const tree=get("tree"),crumbs=get("crumbs");
+  tree.replaceChildren();crumbs.replaceChildren();
+  for(const path of ["",...state.items.filter(e=>e.directory).map(e=>e.path).sort()]){
+    const b=button(path?"▸ "+path:t("root"),()=>go(path));
+    b.setAttribute("aria-current",String(path===folder));tree.append(b);
+  }
+  crumbs.append(button(t("root"),()=>go("")));
+  if(folder)folder.split("/").forEach((part,i)=>crumbs.append(button(part,()=>go(folder.split("/").slice(0,i+1).join("/")))));
+  input("back").disabled=!position;input("forward").disabled=position===history.length-1;input("up").disabled=!folder;
+  const lang=language.value,needle=query.value.toLocaleLowerCase(lang);
+  const collator=new Intl.Collator(lang,{numeric:true});
+  const by=input("sort").value;
+  visible=state.items.filter(e=>parent(e.path)===folder&&base(e.path).toLocaleLowerCase(lang).includes(needle));
+  visible.sort((a,b)=>(by==="size"?a.size-b.size:by==="type"?Number(b.directory)-Number(a.directory)||
+    collator.compare(base(a.path).split(".").pop()!,base(b.path).split(".").pop()!):0)||collator.compare(a.path,b.path));
+  text("layout",t(grid?"rows":"grid"));
+  const list=get("items");list.replaceChildren();list.classList.toggle("grid",grid);
+  if(!visible.length)list.textContent=t("empty");
+  for(const item of visible){
+    const li=document.createElement("li"),box=document.createElement("input"),size=document.createElement("span");
+    box.type="checkbox";box.checked=selected.has(item.path);box.setAttribute("aria-label",item.path);
+    box.onchange=()=>{if(box.checked)selected.add(item.path);else selected.delete(item.path);updateButtons()};
+    const b=button(base(item.path),()=>item.directory?go(item.path):box.click());
+    size.textContent=item.directory?t("folder"):bytes(item.size);
+    li.append(box,icon(item),b,size);
+    if(!item.directory&&item.size<=4194304&&/\.(jpe?g|png|webp|txt|md|log|csv)$/i.test(item.path))li.dataset.preview=item.path;
+    li.oncontextmenu=e=>{
+      e.preventDefault();if(busy)return;
+      if(!box.checked){selected.clear();selected.add(item.path);render();}
+      get("fields").replaceChildren();text("question",base(item.path));get("accept").hidden=true;
+      for(const op of ["selected","rename","move","delete"]){
+        if(!document.querySelector<HTMLButtonElement>('[data-op="'+op+'"]')!.disabled)
+          get("fields").append(button(t(op),()=>{dialog.close();void action(op)}));
+      }
+      dialog.showModal();
     };
-    nav.append(button);
-  }
-  get("heading").textContent = get("submit").textContent = t(op);
-  const inputs = get("inputs");
-  inputs.replaceChildren();
-  const create = op === "create";
-  field("path", create ? "newVault" : "vault", create ? ["save"] : ["file", "folder"]);
-  get("path").oninput = () => {
-    files = [];
-    list.replaceChildren();
-    get("results").hidden = true;
-    message();
-  };
-  if (op === "import") field("other", "source", ["file", "folder"]);
-  if (op === "export") field("other", "destination", ["save"]);
-  if (op === "convert") field("other", "newVault", ["save"]);
-  if (create || op === "convert") {
-    const label = document.createElement("label");
-    label.htmlFor = "storage";
-    label.textContent = t("layout");
-    const storage = document.createElement("select");
-    storage.id = "storage";
-    storage.add(new Option(t("single"), "single"));
-    storage.add(new Option(t("chunked"), "chunked"));
-    storage.value = op === "convert" ? "chunked" : "single";
-    inputs.append(label, storage);
-  }
-  if (!create) field("password", "password");
-  if (create || op === "change-password") {
-    field("next", "newPassword");
-    field("repeat", "repeat");
-  }
-  query.placeholder = t("search");
-  query.setAttribute("aria-label", t("search"));
-}
-
-function showFiles() {
-  const lang = language.value;
-  const needle = query.value.toLocaleLowerCase(lang);
-  const collator = new Intl.Collator(lang, { numeric: true });
-  const units = new Intl.NumberFormat(lang, { style: "unit", unit: "byte" });
-  const visible = files.filter(e => e.path.toLocaleLowerCase(lang).includes(needle));
-  visible.sort((a,b) => collator.compare(a.path,b.path) * (ascending ? 1 : -1));
-  list.replaceChildren();
-  list.classList.toggle("grid", grid);
-  get("layout").textContent = t(grid ? "rows" : "grid");
-  get("sort").textContent = t("sort") + (ascending ? " ↑" : " ↓");
-  message(visible.length ? "" : "empty");
-  for (const item of visible) {
-    const li = document.createElement("li");
-    const size = document.createElement("span");
-    size.textContent = item.directory ? t("folder") : units.format(item.size);
-    li.textContent = item.path;
-    li.append(size);
     list.append(li);
   }
+  updateButtons();void previews();
 }
-
-document.querySelector("form")!.onsubmit = async event => {
-  event.preventDefault();
-  if (busy) return;
-  const value = (id: string) => get<HTMLInputElement>(id)?.value ?? "";
-  const request = { op, path: value("path"), other: value("other"), password: value("password"),
-    next: value("next"), chunked: value("storage") === "chunked" };
-  const invalid = (op === "create" || op === "change-password") &&
-    (request.next !== value("repeat") || [...request.next].length < 12);
-  document.querySelectorAll<HTMLInputElement>("input[type=password]").forEach(el => el.value = "");
-  if (invalid) return message("mismatch", true);
-  const current = ++generation;
-  const controls = document.querySelectorAll<HTMLButtonElement>("nav button, #submit, #language, fieldset");
-  busy = true;
-  controls.forEach(el => el.disabled = true);
-  files = [];
-  list.replaceChildren();
-  get("results").hidden = true;
-  message("busy");
-  try {
-    const pending = window.__TAURI__.core.invoke<Item[]>("execute", { request });
-    request.password = request.next = "";
-    const result = await pending;
-    if (generation !== current) return;
-    if (op === "list") {
-      files = result;
-      get("results").hidden = false;
-      showFiles();
-    } else message("done");
-  } catch {
-    if (generation === current) message("error", true);
-  } finally {
-    busy = false;
-    controls.forEach(el => el.disabled = false);
+async function run(op:string,args:Params={}){
+  if(busy)return;
+  busy=true;updateButtons();input("submit").disabled=true;
+  const version=epoch,startTime=performance.now();
+  get("progress").hidden=false;status("busy");text("rate","");
+  const meter=document.querySelector("progress")!;meter.removeAttribute("value");
+  const timer=setInterval(async()=>{
+    const r=await call("progress");
+    if(version!==epoch||!busy||!r.total)return;
+    meter.max=r.total;meter.value=r.done;
+    const speed=r.done*1000/(performance.now()-startTime);
+    if(speed>0)text("rate",bytes(speed)+"/s · "+Math.ceil(Math.max(0,r.total-r.done)/speed)+" s");
+  },400);
+  try{
+    while(previewsRunning)await new Promise(resolve=>setTimeout(resolve,30));
+    if(version!==epoch)return;
+    const pending=call(op,args);delete args.password;delete args.next;
+    const result=await pending;
+    if(version!==epoch)return;
+    if(result.error){
+      if(["locked","changed"].includes(result.error))lock();
+      status(result.error,true);return;
+    }
+    state=result;
+    if(op==="open"||op==="create"){
+      const path=String(args.path);
+      if(input("remember").checked)save("recent",path);
+      text("vaultName",base(path));input("path").value=input("title").value="";
+      activity();
+    }
+    selected.clear();cache.clear();render();status("done");
+  }catch{if(version===epoch)status("error",true);}
+  finally{
+    clearInterval(timer);
+    if(version===epoch){busy=false;input("submit").disabled=false;get("progress").hidden=true;updateButtons();void previews();}
   }
+}
+async function ask(key:string,fields:HTMLElement[]=[],extra=""){
+  const version=epoch;
+  text("question",t(key)+(extra?" · "+extra:""));get("fields").replaceChildren(...fields);
+  get("accept").hidden=false;
+  dialog.returnValue="";dialog.showModal();
+  await new Promise(resolve=>dialog.addEventListener("close",resolve,{once:true}));
+  get("fields").replaceChildren();text("question","");
+  return dialog.returnValue==="yes"&&version===epoch;
+}
+function field(key:string,password=false){
+  const el=document.createElement("input");el.required=true;el.autocomplete="off";
+  el.type=password?"password":"text";el.placeholder=t(key);el.setAttribute("aria-label",t(key));return el;
+}
+async function action(op:string){
+  const version=epoch;
+  if(!state||busy)return;
+  const paths=[...selected],src=paths[0];
+  if(op==="files"||op==="tree"){
+    const sources=await choose(op==="files"?"files":"folder");
+    if(version===epoch&&sources.length)await run("import",{other:folder,paths:sources});
+  }else if(op==="selected"||op==="export"||op==="convert"){
+    const layout=input("storage").cloneNode(true) as HTMLSelectElement;
+    layout.removeAttribute("id");layout.value=state.chunked?"single":"chunked";
+    if(!await ask(op==="convert"?"convert":"destination",op==="convert"?[layout]:[]))return;
+    const [other]=await choose("save");
+    if(other&&version===epoch)await run(op==="convert"?op:"export",{other,paths:op==="selected"?paths:[],chunked:layout.value==="chunked"});
+  }else if(op==="delete"){
+    if(await ask("confirm",[],paths.slice(0,4).join(", ")))await run(op,{paths,confirm:true});
+  }else if(op==="move"){
+    const dir=document.createElement("select");
+    dir.add(new Option(t("root"),""));
+    for(const entry of state.items)if(entry.directory&&entry.path!==src&&!entry.path.startsWith(src+"/"))dir.add(new Option(entry.path,entry.path));
+    if(await ask(op,[dir],src))await run(op,{paths,other:join(dir.value,base(src))});
+  }else if(op==="mkdir"||op==="rename"){
+    const name=field(op);if(op==="rename")name.value=base(src);
+    if(await ask(op,[name])){
+      if(/[/\\]/.test(name.value))return status("invalid",true);
+      await run(op,{paths,name:name.value,other:op==="mkdir"?folder:join(folder,name.value)});
+    }
+  }else if(op==="change-password"){
+    const next=field("newPassword",true),repeat=field("repeat",true);
+    if(!await ask(op,[next,repeat]))return;
+    if(next.value!==repeat.value||[...next.value].length<12)return status("mismatch",true);
+    const args={next:next.value};next.value=repeat.value="";await run(op,args);
+  }else await run(op);
+}
+get("login").onsubmit=e=>{
+  e.preventDefault();
+  let path=input("path").value;
+  if(creating){
+    const name=input("title").value;
+    if(/[\\/:]/.test(name)||name==="."||name==="..")return status("invalid",true);
+    path=join(path,name.endsWith(".soro")?name:name+".soro");
+    if(input("password").value!==input("repeat").value||[...input("password").value].length<12)return status("mismatch",true);
+  }
+  const args={path,password:input("password").value,readonly:input("readonly").checked,chunked:input("storage").value==="chunked"};
+  clearPasswords();void run(creating?"create":"open",args);
 };
-
-get("clear").onclick = reset;
-get("sort").onclick = () => { ascending = !ascending; showFiles(); };
-get("layout").onclick = () => { grid = !grid; showFiles(); };
-query.oninput = showFiles;
-for (const [code, messages] of Object.entries(catalogs)) language.add(new Option(messages.name, code));
-language.value = [localStorage.language, ...navigator.languages.map(s => s.split("-")[0]), "en"]
-  .find(code => Object.hasOwn(catalogs, code));
-language.onchange = () => { localStorage.language = language.value; render(); };
-theme.value = localStorage.theme || "auto";
-document.documentElement.dataset.theme = theme.value;
-theme.onchange = () => document.documentElement.dataset.theme = localStorage.theme = theme.value;
-render();
-restartTimer();
+input("password").oninput=()=>{
+  const pw=input("password").value;
+  (get("strength") as HTMLMeterElement).value=Math.min(4,Math.floor(Math.min(pw.length,new Set(pw).size*2)/5));
+};
+get("generate").onclick=()=>{
+  // Eight independent 16-bit pronounceable groups (128 random bits).
+  const a="bcdfghjklmnprstv",b="aeiouy";
+  const phrase=Array.from(crypto.getRandomValues(new Uint16Array(8)),n=>
+    a[n&15]+b[(n>>4)&3]+a[(n>>6)&15]+b[(n>>10)&3]+a[(n>>12)&15]).join("-");
+  input("password").value=input("repeat").value=phrase;
+  input("password").dispatchEvent(new Event("input"));
+};
+input("show").onchange=()=>{for(const id of ["password","repeat"])input(id).type=input("show").checked?"text":"password";};
+for(const kind of ["file","folder"])get(kind).onclick=async()=>{
+  const version=epoch;const [path]=await choose(kind);if(path&&version===epoch)input("path").value=path;
+};
+for(const op of ["open","create"])get(op).onclick=()=>{if(!busy)start(op==="create")};
+get("lock").onclick=lock;get("cancel").onclick=()=>void call("cancel");
+get("layout").onclick=()=>{grid=!grid;render()};
+get("back").onclick=()=>go(history[--position],false);
+get("forward").onclick=()=>go(history[++position],false);
+get("up").onclick=()=>go(parent(folder));
+query.oninput=()=>{selected.clear();render()};
+input("all").onchange=()=>{selected.clear();if(input("all").checked)visible.forEach(e=>selected.add(e.path));render()};
+input("sort").onchange=render;
+input("previews").onchange=()=>{cache.clear();render()};
+input("remember").checked=localStorage.remember==="1";
+input("remember").onchange=()=>{
+  localStorage.remember=input("remember").checked?"1":"0";
+  if(!input("remember").checked){localStorage.removeItem("recent");localStorage.removeItem("favorites");}
+  saved();
+};
+for(const [code,m] of Object.entries(catalogs))(language as unknown as HTMLSelectElement).add(new Option(m.name,code));
+language.value=[localStorage.language,...navigator.languages.map(s=>s.split("-")[0]),"en"].find(k=>Object.hasOwn(catalogs,k));
+function translate(){
+  document.documentElement.lang=language.value;
+  document.querySelectorAll<HTMLElement>("[data-t]").forEach(el=>el.textContent=t(el.dataset.t!));
+  document.querySelectorAll<HTMLButtonElement>("[data-op]").forEach(b=>{
+    b.textContent=t(b.dataset.op!);b.onclick=()=>void action(b.dataset.op!);
+  });
+  for(const id of ["back","forward","up","sort","layout"])get(id).title=t(id);
+  query.placeholder=t("search");query.setAttribute("aria-label",t("search"));
+  if(home())start(creating);else render();
+}
+language.onchange=()=>{localStorage.language=language.value;translate()};
+theme.value=localStorage.theme||"auto";
+document.documentElement.dataset.theme=theme.value;
+theme.onchange=()=>document.documentElement.dataset.theme=localStorage.theme=theme.value;
+for(const event of ["pointerdown","keydown","input"])document.addEventListener(event,activity);
+document.addEventListener("keydown",e=>{
+  if(!state||dialog.open)return;
+  const mod=e.ctrlKey||e.metaKey;
+  if(mod&&e.key.toLowerCase()==="l"){e.preventDefault();lock();return;}
+  if(e.target instanceof HTMLInputElement&&e.target.type!=="checkbox")return;
+  if(mod&&e.key==="a"){e.preventDefault();input("all").checked=false;input("all").click();}
+  if(mod&&e.key==="f"){e.preventDefault();query.focus();}
+  if(e.key==="Backspace")get("up").click();
+  if(e.key==="Delete"||e.key==="F2")document.querySelector<HTMLButtonElement>(e.key==="Delete"?'[data-op="delete"]':'[data-op="rename"]')!.click();
+});
+window.addEventListener("pagehide",lock);
+void window.__TAURI__.event.listen("tauri://drag-drop",async e=>{
+  if(state&&!busy&&!state.readonly&&await ask("import",[],String(e.payload.paths.length)))await run("import",{other:folder,paths:e.payload.paths});
+});
+translate();
