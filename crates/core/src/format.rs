@@ -6,7 +6,7 @@ use std::collections::HashSet;
 pub const BLOCK: usize = 4 * 1024 * 1024;
 pub const MAX_INDEX: usize = 32 * 1024 * 1024;
 
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(deny_unknown_fields)]
 pub struct Entry {
     pub path: String,
@@ -23,7 +23,12 @@ pub fn component(name: &str) -> Result<()> {
     ensure!(!name.is_empty() && name.len() <= 255 && !name.ends_with(['.', ' ']));
     ensure!(!name.contains(['/', '\\', ':', '*', '?', '"', '<', '>', '|']));
     ensure!(!name.chars().any(char::is_control));
-    let base = name.split('.').next().unwrap_or("").trim_end().to_uppercase();
+    let base = name
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .trim_end()
+        .to_uppercase();
     match base.as_str() {
         "CON" | "NUL" | "PRN" | "AUX" | "CONIN$" | "CONOUT$" => bail!("device name"),
         _ => {
@@ -85,7 +90,9 @@ mod tests {
 
     #[test]
     fn unsafe_names() {
-        for name in ["", ".", "..", "a/b", "C:", "x\\y", "CON.txt", "a.", "lpt²", "x "] {
+        for name in [
+            "", ".", "..", "a/b", "C:", "x\\y", "CON.txt", "a.", "lpt²", "x ",
+        ] {
             assert!(component(name).is_err());
         }
     }

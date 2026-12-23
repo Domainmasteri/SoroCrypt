@@ -34,7 +34,13 @@ pub fn seal(key: &Key, aad: &[u8], msg: &[u8]) -> Result<Vec<u8>> {
 pub fn open(key: &Key, aad: &[u8], data: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
     ensure!(data.len() >= 40);
     cipher(key)
-        .decrypt(XNonce::from_slice(&data[..24]), Payload { msg: &data[24..], aad })
+        .decrypt(
+            XNonce::from_slice(&data[..24]),
+            Payload {
+                msg: &data[24..],
+                aad,
+            },
+        )
         .map(Zeroizing::new)
         .map_err(|_| anyhow!("authentication failed"))
 }
@@ -51,6 +57,7 @@ fn wrapping(password: &str, prefix: &[u8]) -> Result<Key> {
     Ok(out)
 }
 
+#[derive(Clone)]
 pub struct Keys {
     pub id: [u8; 16],
     master: Key,
@@ -66,7 +73,12 @@ impl Keys {
             hk.expand(label, &mut key[..]).expect("fixed HKDF size");
             key
         };
-        Self { id, master, directory: expand(b"directory"), content: expand(b"content") }
+        Self {
+            id,
+            master,
+            directory: expand(b"directory"),
+            content: expand(b"content"),
+        }
     }
 
     pub fn fresh() -> Result<Self> {
@@ -87,7 +99,10 @@ impl Keys {
     pub fn unlock(h: &[u8], password: &str) -> Result<Self> {
         ensure!(h.len() == HEADER);
         let bytes = open(&wrapping(password, &h[..52])?, &h[..52], &h[52..])?;
-        Ok(Self::derive(h[8..24].try_into()?, Zeroizing::new(bytes[..].try_into()?)))
+        Ok(Self::derive(
+            h[8..24].try_into()?,
+            Zeroizing::new(bytes[..].try_into()?),
+        ))
     }
 }
 
@@ -95,7 +110,13 @@ impl Keys {
 fn rfc5869_case_one() {
     let mut out = [0; 42];
     Hkdf::<Sha256>::new(Some(&(0..13).collect::<Vec<u8>>()), &[11; 22])
-        .expand(&(240..250).collect::<Vec<u8>>(), &mut out).unwrap();
-    assert_eq!(hex::encode(out), concat!("3cb25f25faacd57a90434f64d0362f2a",
-        "2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"));
+        .expand(&(240..250).collect::<Vec<u8>>(), &mut out)
+        .unwrap();
+    assert_eq!(
+        hex::encode(out),
+        concat!(
+            "3cb25f25faacd57a90434f64d0362f2a",
+            "2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865"
+        )
+    );
 }

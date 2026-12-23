@@ -13,7 +13,10 @@ fn independent_fixture() {
     fs::write(&vault, &bytes).unwrap();
     let out = dir.path().join("out");
     export(&vault, PW, &out).unwrap();
-    assert_eq!(fs::read(out.join("test/ä.txt")).unwrap(), "päivää 🌲".as_bytes());
+    assert_eq!(
+        fs::read(out.join("test/ä.txt")).unwrap(),
+        "päivää 🌲".as_bytes()
+    );
     for i in [0, 24, 55, 128, bytes.len() - 1] {
         let mut bad = bytes.clone();
         bad[i] ^= 1;
@@ -54,7 +57,11 @@ fn round_trip() -> anyhow::Result<()> {
     assert_eq!(fs::metadata(p("out/tree/zero"))?.len(), 0);
     assert_eq!(fs::read(p("out/tree/ä/file"))?, data);
     assert!(export(&c, NEW, &p("out")).is_err());
-    let id = list(&d, PW)?.into_iter().flat_map(|e| e.blocks).next().unwrap();
+    let id = list(&d, PW)?
+        .into_iter()
+        .flat_map(|e| e.blocks)
+        .next()
+        .unwrap();
     fs::remove_file(d.join(id))?;
     assert!(verify(&d, PW).is_err());
     verify(&a, PW)
@@ -114,8 +121,11 @@ fn large_tree() -> anyhow::Result<()> {
     import(&vault, PW, &tree)?;
     let imported = start.elapsed();
     verify(&vault, PW)?;
-    eprintln!("create {created:?}, import + verify {:?}, verify {:?}",
-        imported - created, start.elapsed() - imported);
+    eprintln!(
+        "create {created:?}, import + verify {:?}, verify {:?}",
+        imported - created,
+        start.elapsed() - imported
+    );
     assert_eq!(list(&vault, PW)?.len(), 2002);
     Ok(())
 }

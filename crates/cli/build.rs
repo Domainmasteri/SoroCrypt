@@ -12,5 +12,9 @@ fn main() {
         }
     }
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
-    fs::write(out.join("locales.json"), serde_json::to_vec(&locales).unwrap()).unwrap();
+    fs::write(
+        out.join("locales.json"),
+        serde_json::to_vec(&locales).unwrap(),
+    )
+    .unwrap();
 }

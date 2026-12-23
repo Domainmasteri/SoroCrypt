@@ -1,0 +1,20 @@
+[package]
+name = "sorocrypt-mobile"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+sorocrypt-core = { path = "../core" }
+uniffi = "0.29.4"
+
+[features]
+bindings = ["uniffi/cli"]
+
+[[bin]]
+name = "bindgen"
+path = "src/bindgen.rs"
+required-features = ["bindings"]
