@@ -4,7 +4,7 @@ Language feedback, accessibility reviews, documentation, test cases and code are
 
 ## Translate without Rust or Node
 
-1. Edit a file in [locales](locales) on a branch or copy en.json to a new lowercase two- or three-letter language code, for example fr.json. Set name to the language's own name. Both clients discover files automatically on rebuild.
+1. Edit a file in [locales](locales) on a branch or copy en.json to a new lowercase two- or three-letter language code, for example fr.json. Set name to the language's own name. CLI, desktop and Android discover files automatically on rebuild.
 2. Translate values, keeping the English keys exactly once. Use ordinary UTF-8 text. No markup, control characters, empty strings or interpolation. Commands, paths and storage arguments stay unchanged. Distinguish opening a vault from exporting unencrypted data. Preserve password requirements and the development warning.
 3. Run `python3 scripts/locales.py` and `python3 tests/locales.py`. A translation-only change needs no cryptographic fixtures. Submit a pull request naming the language and any wording that needs native review.
 4. When possible, check the desktop language picker, long text at 200% zoom, keyboard navigation, both themes, empty search and error messages. Try `sorocrypt --lang fr --help` with the actual code. The CLI uses LC_ALL, LC_MESSAGES and LANG in order. Unsupported locales fall back to English.
@@ -21,11 +21,13 @@ cargo clippy --workspace --all-targets
 cargo test --workspace --release
 cargo test --release -p sorocrypt-core large_tree -- --ignored --nocapture
 python3 tests/fixture.py
-cargo generate-lockfile
+python3 tests/updates.py
+python3 tests/check_sources.py
+python3 tests/cli_roundtrip.py  # after scripts/build-server.sh cli
 cargo audit
 cargo deny check advisories bans sources
 cd apps/desktop
-npm install
+npm ci
 npm run build
 cd src-tauri
 cargo fmt

@@ -1,16 +1,15 @@
 # Roadmap
 
-## 0.1.0-alpha development snapshot
+## 0.2.0-alpha · local test build
 
-Implemented in source: Rust single and chunked local layouts, authenticated manifest, append-only imports, full export, list, verify, four conversion directions, password rewrap, CLI and Tauri forms. Five shared translations, theme preferences, list/grid, search and sorting. Local verification covers TypeScript compilation, catalog validation and the independent Linux fixture. Rust, Tauri runtime and non-Linux behavior remain unverified.
+Both graphical clients use the v1 Rust core. They support creating, opening, importing, browsing, locking, verifying, copying between layouts, exporting selections and changing passwords. Desktop adds path edits, keyboard shortcuts and optional history. Android uses private encrypted copies and explicit copy-out through the system picker. Preserve the source and verify the exported copy before changing devices. All five catalogs are shared.
+
+The Rust workspace, terminal workflow, Linux JVM bridge and catalog tests have run with synthetic inputs. Read the local BUILD-REPORT.md and TEST-REPORT.md in artifacts/0.2.0-alpha for package results. Generated packages stay out of Git. The [manual checklist](docs/TESTAUSOHJE.md) still requires a graphical desktop and phone.
 
 ## Next milestones in order
 
-1. Build on a network-enabled toolchain, commit reviewed dependency locks, run fmt, clippy, tests, audit and deny in both Cargo roots. Run scripts/build-server.sh locally. GitHub Actions builds are disabled. Run the README scenario on Linux and Windows and compare bytes. Measure RSS, Argon2id and several block sizes. Add forced interruption, low disk, deep tree and adversarial filesystem tests.
-2. Bound import metadata during traversal, harden filesystem handles, add space checks, safe conversion resume, cancellation, progress, read-only diagnostics and recovery to new destinations. Design random access, partial writes, compaction, safe cleanup and explicit confirmed moves. Add key rotation and opt-in recovery only after review.
-3. Exercise desktop IPC and accessibility with native speakers. Improve error categories and path selection. Add multiple selection, drag and drop, optional private previews, media, favorites and session locking.
-4. Android Compose and UniFFI, then storage backends, conflict-safe hybrid sync and independent backups per ARCHITECTURE.md.
-5. Native mounts, sharing, platform disk management in isolated images, iOS and macOS integration.
-6. Independent review, remediation, compatibility and restoration evidence, signed builds and updates before stable release.
-
-Android signing preparation is documented in [apps/android](apps/android/README.md). The application module and native build tests remain outstanding.
+1. Complete Windows packaging, phone and desktop acceptance, and the two-way vault transfer. Verify installer identity and dependency advisories. Exercise accessibility and each translation with native speakers.
+2. Test interruption, quota exhaustion, deep trees, hostile filesystem changes and recovery into new destinations. Measure peak memory and latency on representative devices. Review metadata limits, cancellation in provider copies and atomic publication.
+3. Integrate desktop OS lock events, improve mobile edit parity, progress and preview handling, and test background transitions. Design safe conversion resume, compaction and cleanup.
+4. Review the format, key lifecycle and recovery design independently before supporting sensitive data. Test restoration, signed releases and signed update verification before enabling any update service.
+5. Explore storage backends, conflict-safe sync, versioning, encrypted sharing and independent backups. Defer native mounts, disk work in isolated images, iOS and macOS.
