@@ -88,7 +88,7 @@ class Provider(private val context: Context) : Streams {
         folders[""] = target
         marker = create(target, "INCOMPLETE-" + UUID.randomUUID(), false)
     }
-    fun copyOut(file: File) {
+    fun copyOut(file: File, keepGoing:()->Boolean={true}):Uri {
         val dir = folders.getValue("")
         val sources = if (file.isDirectory) requireNotNull(file.listFiles()).filter {
             it.name == "index" || it.name.matches(Regex("[0-9a-f]{32}"))
@@ -96,10 +96,32 @@ class Provider(private val context: Context) : Streams {
         for (src in sources) {
             val item = create(dir, src.name, false)
             src.inputStream().use { stream ->
-                requireNotNull(resolver.openOutputStream(item.uri)).use { stream.copyTo(it) }
+                requireNotNull(resolver.openOutputStream(item.uri)).use { out ->
+                    val bytes=ByteArray(65536)
+                    while(true){
+                        check(keepGoing())
+                        val n=stream.read(bytes)
+                        if(n<0)break
+                        out.write(bytes,0,n)
+                    }
+                }
             }
-            check(item.length() == src.length())
+            requireNotNull(resolver.openInputStream(item.uri)).use{actual->
+                src.inputStream().use{expected->
+                    val a=ByteArray(65536)
+                    val b=ByteArray(65536)
+                    while(true){
+                        check(keepGoing())
+                        val n=expected.read(a)
+                        if(n<0)break
+                        java.io.DataInputStream(actual).readFully(b,0,n)
+                        check(a.contentEquals(b))
+                    }
+                    check(actual.read()==-1)
+                }
+            }
         }
+        return dir.uri
     }
     fun finish(success: Boolean) {
         closeStream()

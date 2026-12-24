@@ -43,7 +43,7 @@ class Sources(unittest.TestCase):
 
     def test_android_permissions(self):
         app = ElementTree.parse(android / 'src/main/AndroidManifest.xml')
-        self.assertFalse(app.findall('uses-permission'))
+        self.assertEqual({p.get('{http://schemas.android.com/apk/res/android}name') for p in app.getroot() if p.tag.startswith('uses-permission')}, {'android.permission.USE_BIOMETRIC'})
         self.assertEqual(app.find('application').get('{http://schemas.android.com/apk/res/android}allowBackup'), 'false')
 
     def test_version(self):

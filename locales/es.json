@@ -118,5 +118,8 @@
   "keyWarn": "Experimental. Guarda la clave aparte. O depende del método más débil.",
   "keygen": "Generar .sorokey",
   "rekey": "Nueva bóveda con credenciales nuevas",
-  "detailsVault": "Información de la bóveda"
+  "detailsVault": "Información de la bóveda",
+  "bio": "Apertura biométrica en este dispositivo",
+  "disableBio": "Desactivar apertura biométrica",
+  "bioError": "Usa la apertura normal y comprueba la biometría del dispositivo."
 }

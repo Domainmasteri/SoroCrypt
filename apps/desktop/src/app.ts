@@ -96,7 +96,37 @@ function saved(){
     }
   }
 }
+let keyfile="";
+function credentials(){
+  const only=creating&&input("method").value==="key";
+  for(const name of ["password","repeat"]){
+    input(name).disabled=only;
+    if(only)input(name).value="";
+    input(name).required=creating&&!only;
+  }
+  input("generate").disabled=only;
+  get("methodLabel").hidden=!creating;
+}
+input("method").onchange=credentials;
+async function pickKey(generate:boolean){
+  const version=epoch;
+  const [path]=await choose(generate?"save":"file");
+  if(!path||version!==epoch)return "";
+  const target=generate&&!path.endsWith(".sorokey")?path+".sorokey":path;
+  if(generate){
+    const reply=await call("keygen",{path:target});
+    if(reply.error){status(reply.error,true);return ""}
+  }
+  return version===epoch?target:"";
+}
+for(const id of ["key","keygen"])get(id).onclick=async()=>{
+  keyfile=keyfile&&id==="key"?"":await pickKey(id==="keygen");
+  text("keyName",base(keyfile));
+  if(keyfile&&creating&&input("method").value==="password")input("method").value="and";
+  credentials();
+};
 function start(create:boolean){
+  keyfile="";text("keyName","");input("method").value="password";
   creating=create;clearPasswords();status();
   input("path").value=input("title").value="";
   input("readonly").checked=false;
@@ -105,7 +135,7 @@ function start(create:boolean){
   for(const id of ["generate","creation","confirmation"])get(id).hidden=!create;
   get("ro").hidden=get("file").hidden=create;
   input("title").required=input("repeat").required=create;
-  input("submit").disabled=false;
+  input("submit").disabled=false;credentials();
   for(const id of ["open","create"])get(id).setAttribute("aria-pressed",String((id==="create")===create));
   text("location",t(create?"location":"vault"));
   text("passwordLabel",t(create?"newPassword":"password"));
@@ -114,7 +144,7 @@ function start(create:boolean){
 function updateButtons(){
   document.querySelectorAll<HTMLButtonElement>("[data-op]").forEach(b=>{
     const op=b.dataset.op!;
-    b.disabled=busy||!!(state?.readonly&&writes.includes(op))||
+    b.disabled=busy||(op==="change-password"&&!!state&&state.method!=="password")||!!(state?.readonly&&writes.includes(op))||
       (["rename"].includes(op)&&selected.size!==1)||
       (["delete","selected","move","duplicate"].includes(op)&&selected.size===0);
   });
@@ -139,7 +169,7 @@ const observer=new IntersectionObserver(entries=>{
   for(const entry of entries){
     const el=entry.target as HTMLElement;
     if(entry.isIntersecting&&el.isConnected)pendingThumbs.add(el);
-    else pendingThumbs.delete(el);
+    else {pendingThumbs.delete(el);el.querySelector("img,pre")?.remove();}
   }
   void previews();
 });
@@ -197,7 +227,7 @@ function render(){
   if(!state)return;
   revision++;observer.disconnect();pendingThumbs.clear();if(previewsRunning)void call("cancel-preview");
   get("side").hidden=get("manager").hidden=false;get("homeNav").hidden=get("login").hidden=true;
-  text("info",t(state.chunked?"chunked":"single")+" · "+state.count+" "+t("count")+" · "+bytes(state.size)+(state.readonly?" · "+t("readonly"):""));
+  text("info",vaultPath+" · "+state.format+" · "+t(state.method)+" · "+(state.items.length-state.count)+" "+t("folder")+" · "+t(state.chunked?"chunked":"single")+" · "+state.count+" "+t("count")+" · "+bytes(state.size)+(state.readonly?" · "+t("readonly"):""));
   const tree=get("tree"),crumbs=get("crumbs");
   tree.replaceChildren();crumbs.replaceChildren();
   for(const path of ["",...state.items.filter(e=>e.directory).map(e=>e.path).sort()]){
@@ -273,6 +303,10 @@ async function run(op:string,args:Params={}){
     const pending=call(op,args);delete args.password;delete args.next;
     const result=await pending;
     if(version!==epoch)return;
+    if(op==="destroy"){
+      if(!result.error){save("favorites",vaultPath,true);save("recent",vaultPath,true)}
+      lock();status(result.error??"done",!!result.error);return;
+    }
     if(result.error){
       if(["locked","changed"].includes(result.error))lock();
       status(result.error,true);return;
@@ -289,7 +323,7 @@ async function run(op:string,args:Params={}){
   }catch{if(version===epoch)status("error",true);}
   finally{
     clearInterval(timer);
-    disable.forEach(el=>el.disabled=false);
+    disable.forEach(el=>el.disabled=false);credentials();
     if(version===epoch){busy=false;input("submit").disabled=false;get("progress").hidden=true;updateButtons();void previews();}
   }
 }
@@ -310,7 +344,27 @@ async function action(op:string){
   const version=epoch;
   if(!state||busy)return;
   const paths=[...selected],src=paths[0];
-  if(op==="files"||op==="tree"){
+  if(op==="destroy"){
+    const confirm=field("title");
+    if(await ask(op,[confirm],vaultPath+" · "+bytes(state.size)+" · "+t("loss"))&&confirm.value===base(vaultPath))
+      await run(op,{name:confirm.value,confirm:true});
+  }else if(op==="copy"){
+    const [other]=await choose("save");
+    if(other&&version===epoch)await run("convert",{other,chunked:state.chunked});
+  }else if(op==="rekey"){
+    const method=input("method").cloneNode(true) as HTMLSelectElement;
+    method.removeAttribute("id");
+    const next=field("newPassword",true),repeat=field("repeat",true);
+    method.onchange=()=>{next.disabled=repeat.disabled=method.value==="key";next.value=repeat.value=""};
+    const layout=input("storage").cloneNode(true) as HTMLSelectElement;layout.removeAttribute("id");
+    if(!await ask(op,[method,layout,next,repeat],t("keyWarn")))return;
+    if(method.value!=="key"&&(next.value!==repeat.value||[...next.value].length<12))return status("mismatch",true);
+    const keyfile=method.value==="password"?"":await pickKey(false);
+    if(version!==epoch||(!keyfile&&method.value!=="password"))return;
+    const [other]=await choose("save");
+    if(other&&version===epoch)await run(op,{other,keyfile,method:method.value,chunked:layout.value==="chunked",next:next.value});
+    next.value=repeat.value="";
+  }else if(op==="files"||op==="tree"){
     const sources=await choose(op==="files"?"files":"folder");
     if(version===epoch&&sources.length)await run("import",{other:folder,paths:sources});
   }else if(op==="selected"||op==="export"||op==="convert"){
@@ -351,10 +405,11 @@ get("login").onsubmit=e=>{
     const name=input("title").value;
     if(/[\\/:]/.test(name)||name==="."||name==="..")return status("invalid",true);
     path=join(path,name.endsWith(".soro")?name:name+".soro");
-    if(input("password").value!==input("repeat").value||[...input("password").value].length<12)return status("mismatch",true);
+    if((input("method").value==="password")===!!keyfile)return status("unlock",true);
+    if(input("method").value!=="key"&&(input("password").value!==input("repeat").value||[...input("password").value].length<12))return status("mismatch",true);
   }
-  const args={path,password:input("password").value,readonly:input("readonly").checked,chunked:input("storage").value==="chunked"};
-  clearPasswords();void run(creating?"create":"open",args);
+  const args={path,method:input("method").value,keyfile,password:input("password").value,readonly:input("readonly").checked,chunked:input("storage").value==="chunked"};
+  keyfile="";text("keyName","");clearPasswords();void run(creating?"create":"open",args);
 };
 input("password").oninput=()=>{
   const pw=input("password").value;

@@ -31,6 +31,9 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 import uniffi.sorocrypt_mobile.dispatch
 import uniffi.sorocrypt_mobile.lockVault
+import uniffi.sorocrypt_mobile.newKeyFile
+import uniffi.sorocrypt_mobile.openDevice
+import uniffi.sorocrypt_mobile.enrollDevice
 import java.io.File
 import java.util.Locale
 import java.util.UUID
@@ -83,6 +86,14 @@ internal fun size(n: Long) = when {
 @Composable
 private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<String>, language: (String)->Unit) {
     val scope = rememberCoroutineScope()
+    val device=remember{DeviceUnlock(host)}
+    val registry=remember{Registry(host,device)}
+    var external by remember{mutableStateOf<Uri?>(null)}
+    var method by remember{mutableStateOf("password")}
+    var activeMethod by remember{mutableStateOf("password")}
+    var keyfile by remember{mutableStateOf<Uri?>(null)}
+    var info by remember{mutableStateOf("")}
+    var stopped by remember{mutableStateOf(false)}
     val provider = remember { Provider(host) }
     val version = remember { host.generation }
     var token by remember { mutableStateOf("") }
@@ -118,11 +129,16 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
     fun navigate(path:String) { folder=path; query=""; chosen=emptySet(); preview=null }
     fun run(op:String, uris:List<Uri> = emptyList(), file:File? = null) {
         if (busy || host.generation != version) return
-        if (op in listOf("create","change-password") &&
+        if(op in listOf("create","rekey") && ((method=="password")!=(keyfile==null))){status="unlock";return}
+        if ((op=="change-password"||(op in listOf("create","rekey")&&method!="key")) &&
             (password != repeat || password.codePointCount(0,password.length)<12)) { status="mismatch"; return }
         val params = request(op).put("session",token).put("readonly",readonly).put("chunked",chunked)
         if (op=="create" || op=="open") params.put("password",password)
-        if (op=="change-password") params.put("next",password)
+        if(op=="change-password"||op=="rekey")params.put("next",password)
+        if(op in listOf("create","open","rekey")){
+            params.put("method",method).put("keyfile",keyfile?.toString().orEmpty())
+            keyfile=null
+        }
         when(op){
             "move","duplicate"->params.put("op",if(op=="move")"move-to" else op)
                 .put("other",dest).put("paths",org.json.JSONArray(chosen)).put("name",name).put("conflict",conflict)
@@ -133,11 +149,52 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
             }
             "delete"->params.put("confirm",true).put("paths",org.json.JSONArray(chosen))
         }
+        if(op=="bio"){
+            val f=vault?:return
+            val enroll=token.isNotEmpty()
+            val pass=password
+            password="";dialog="";busy=true
+            scope.launch{
+                try{
+                    if(enroll){
+                        val key=withContext(Dispatchers.IO){enrollDevice(token,pass)}
+                        try{check(key.size==32);device.authenticate(f,key,t)}finally{key.fill(0)}
+                        status="done";busy=false
+                    }else{
+                        val key=device.authenticate(f,null,t)
+                        val response=try{withContext(Dispatchers.IO){
+                            check(version==host.generation)
+                            JSONObject(openDevice(f.path,readonly,key))
+                        }}finally{key.fill(0)}
+                        check(!response.has("error"))
+                        if(version==host.generation){
+                            token=response.getString("session")
+                            vaultId=response.getString("vaultId")
+                            previews=prefs.getBoolean("preview.$vaultId",false)
+                            busy=false
+                            run("list")
+                        }
+                    }
+                }catch(e:Exception){
+                    busy=false
+                    if(e is CancellationException)throw e
+                    status="bioError"
+                }
+            }
+            return
+        }
+        if(op=="destroy"){
+            if(name!=vault?.name){status="invalid";return}
+            params.put("confirm",true).put("name",name)
+        }
+        stopped=false
         images.clear()
         val currentName=name
         val currentFolder=folder
         val selected=chosen.toList()
         val currentVault=vault
+        val destination=if(op=="create")external else currentVault?.let{registry.location(it)}
+        val write=op in listOf("create","mkdir","files","tree","rename","move","duplicate","delete","change-password")
         password=""; repeat=""; name=""; dialog=""; busy=true; progress=0f; status="busy"; preview=null
         scope.launch {
             try {
@@ -162,7 +219,11 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                                 params.put("op","export")
                                 if(op=="selected") params.put("paths",org.json.JSONArray(selected))
                             }
-                            "convert" -> params.put("other",provider.local(currentName).path)
+                            "convert","rekey" -> params.put("other",provider.local(currentName).path)
+                            "external" -> {
+                                registry.attach(requireNotNull(currentVault),uris.single())
+                                params.put("op","list")
+                            }
                             "copy" -> {
                                 val tmp=File(host.cacheDir,UUID.randomUUID().toString())
                                 temporary=tmp
@@ -171,10 +232,30 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
 
                         }
                         if(version!=host.generation) return@withContext JSONObject().put("error","locked")
+                        if(write && op!="create" && destination!=null)registry.pending(requireNotNull(currentVault))
                         val response=JSONObject(dispatch(params.toString(),provider))
+                        if(!response.has("error") && (op=="external" || (write && destination!=null))){
+                            val local=requireNotNull(if(op=="create")target else currentVault)
+                            try{
+                                if(op=="create")registry.attach(local,requireNotNull(destination))
+                                val where=requireNotNull(registry.location(local))
+                                val tmp=File(host.cacheDir,UUID.randomUUID().toString()+".soro")
+                                temporary=tmp
+                                val snapshot=request("convert").put("other",tmp.path).put("session",response.getString("session")).put("chunked",local.isDirectory)
+                                check(version==host.generation && !stopped)
+                                check(!JSONObject(dispatch(snapshot.toString(),provider)).has("error"))
+                                provider.prepare(where)
+                                val saved=provider.copyOut(tmp){version==host.generation&&!stopped}
+                                provider.finish(true)
+                                registry.saved(local,saved)
+                            }catch(e:Exception){
+                                registry.failure(local,e)
+                                provider.finish(false)
+                            }
+                        }
                         if(op=="copy" && !response.has("error") && version==host.generation){
                             provider.prepare(uris.single())
-                            provider.copyOut(requireNotNull(temporary))
+                            provider.copyOut(requireNotNull(temporary)){version==host.generation&&!stopped}
                         }
                         success=!response.has("error")
                         response
@@ -187,8 +268,9 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                 when {
                     result.has("error") -> {
                         status=result.getString("error")
-                        if(status=="locked"||status=="changed")host.lock()
+                        if(op=="destroy"||status=="locked"||status=="changed")host.lock()
                     }
+                    op=="destroy"->{registry.remove(requireNotNull(currentVault));host.lock()}
                     op=="file"||op=="folder" -> { copied=target; status="done" }
 
                     else -> {
@@ -203,7 +285,10 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                             val e=array.getJSONObject(i)
                             Entry(e.getString("path"),e.getLong("size"),e.getBoolean("directory"))
                         }
-                        chosen=emptySet(); status="done"
+                        if(op=="change-password")device.remove(requireNotNull(vault))
+                        activeMethod=result.getString("method")
+                        info=result.getString("format")+" · "+t(result.getString("method"))+" · "+size(result.getLong("size"))+" · "+t("count")+" "+result.getInt("count")+" · "+t("folder")+" "+items.count{it.dir}
+                        chosen=emptySet(); status=vault?.let{registry.get(it,"state")}?:"done"
                     }
                 }
             } catch(e:Exception) {
@@ -214,17 +299,42 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
     }
     fun picked(uris:List<Uri>){
         host.picking=false
+        if(picker=="key"){keyfile=uris.firstOrNull();picker="";return}
+        if(picker=="location"){external=uris.firstOrNull();picker="";return}
         if(uris.isNotEmpty()&&picker.isNotEmpty()&&version==host.generation)run(picker,uris)
         picker=""
     }
     val files=rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()){ picked(it) }
     val single=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){ picked(listOfNotNull(it)) }
     val directory=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()){ picked(listOfNotNull(it)) }
+    val newKey=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){uri->
+        host.picking=false
+        if(uri!=null && version==host.generation){
+            busy=true
+            scope.launch{
+                try{
+                    withContext(Dispatchers.IO){
+                        val key=newKeyFile()
+                        try{
+                            check(key.size==32)
+                            requireNotNull(host.contentResolver.openOutputStream(uri)).use{it.write(key)}
+                            requireNotNull(host.contentResolver.openInputStream(uri)).use{input->
+                                for(byte in key)check(input.read()==(byte.toInt() and 255))
+                                check(input.read()==-1)
+                            }
+                        }finally{key.fill(0)}
+                    }
+                    keyfile=uri
+                    status="done"
+                }catch(e:Exception){status="io"}finally{busy=false}
+            }
+        }
+    }
     fun pick(op:String){
         picker=op;host.picking=true
         when(op){
             "files"->files.launch(arrayOf("*/*"))
-            "file"->single.launch(arrayOf("*/*"))
+            "file","key"->single.launch(arrayOf("*/*"))
             else->directory.launch(null)
         }
     }
@@ -277,19 +387,19 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
         if(status.isNotEmpty())Text(t(status))
         if(busy){
             LinearProgressIndicator(progress={progress.coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth())
-            TextButton(onClick={dispatch(request("cancel").toString(),provider)}){Text(t("cancel"))}
+            TextButton(onClick={stopped=true;dispatch(request("cancel").toString(),provider)}){Text(t("cancel"))}
         }
         if(token.isEmpty()){
             Column(Modifier.verticalScroll(rememberScrollState())){
                 Options(t("language"),codes,{it.uppercase()},!busy,language)
                 Text(t("warning"),color=MaterialTheme.colorScheme.error)
                 Text(t("private"))
-                action("create"){readonly=false;dialog="create"}
+                action("create"){keyfile=null;method="password";external=null;readonly=false;dialog="create"}
                 Text(t("open"),style=MaterialTheme.typography.headlineSmall)
                 toggle("readonly",readonly){readonly=it}
                 bar {action("file"){pick("file")};action("folder"){pick("folder")}}
                 val list=provider.root.listFiles()?.filter{it.name.endsWith(".soro")}.orEmpty().sortedByDescending{it==copied}
-                list.forEach{f->OutlinedButton(enabled=!busy,onClick={vault=f;dialog="open"}){Text(f.name)}}
+                VaultCards(list,registry,t,busy){f,ro->vault=f;keyfile=null;readonly=ro||readonly;dialog="open"}
             }
         }else{
             bar {
@@ -297,7 +407,11 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                 Text(vault?.name.orEmpty()+" / "+folder,Modifier.weight(1f),maxLines=2)
                 Options("⋮",buildList{
                     add(if(grid)"rows" else "grid");add("previews");add("listThumb");add("all");add("verify");add("copy")
-                    add("export");add("convert");if(!readonly)add("change-password")
+                    add("detailsVault");add("export");add("convert");if(!readonly){add("external");add("rekey");if(activeMethod=="password"){
+                            add("change-password")
+                            if(device.enabled(requireNotNull(vault)))add("disableBio")
+                            else if(device.available())add("bio")
+                        };add("destroy")}
                 },{key->(if((key=="previews"&&previews)||(key=="listThumb"&&listThumb))"✓ " else "")+t(key)},!busy){key->
                     when(key){
                         "rows","grid"->grid=!grid
@@ -305,7 +419,9 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                         "listThumb"->listThumb=!listThumb
                         "all"->chosen=visible.map{it.path}.toSet()
                         "verify"->run(key)
-                        "copy","export"->pick(key)
+                        "copy","export","external"->pick(key)
+                        "disableBio"->{device.remove(requireNotNull(vault));status="done"}
+                        "rekey"->{method="password";keyfile=null;chunked=vault?.isDirectory==true;dialog=key}
                         "convert"->{chunked=vault?.isFile==true;dialog=key}
                         else->dialog=key
                     }
@@ -356,10 +472,25 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
             }
         }
     }
-    fun dismiss(){password="";repeat="";name="";dialog="";preview=null}
+    fun dismiss(){keyfile=null;password="";repeat="";name="";dialog="";preview=null}
     preview?.let{Viewer(it,visible,images,t){path->preview=path}}
     if(dialog.isNotEmpty())AlertDialog(onDismissRequest={dismiss()},title={Text(t(dialog))},text={
         Column(Modifier.verticalScroll(rememberScrollState())){
+            if(dialog=="create"){
+                Text(external?.lastPathSegment?:t("private"))
+                action("external"){pick("location")}
+                if(external!=null)action("localVaults"){external=null}
+            }
+            if(dialog=="detailsVault"||dialog=="destroy"){
+                Text(vault?.path.orEmpty())
+                Text(info)
+                vault?.let{f->registry.get(f,"latest")?.let{Text(it)}}
+                if(dialog=="destroy"){
+                    Text(t("loss"))
+                    OutlinedTextField(name,{name=it},label={Text(t("title"))},singleLine=true)
+                    if(status=="invalid")Text(t(status))
+                }
+            }
             if(dialog=="delete")Text(t("confirm")+" ("+chosen.size+")")
             if(dialog in listOf("move","duplicate")){
                 Destination(items,dest,{dest=it},t)
@@ -367,16 +498,32 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                 Options(t("conflicts")+" · "+t(conflict),listOf("cancel","skip","both"),t){conflict=it}
             }
             if(dialog=="rename")OutlinedTextField(name,{name=it},label={Text(t("rename"))},singleLine=true)
-            if(dialog in listOf("create","convert","mkdir"))OutlinedTextField(name,{name=it},label={Text(t(if(dialog=="mkdir")"mkdir" else "title"))},singleLine=true)
-            if(dialog in listOf("create","convert")){
+            if(dialog in listOf("create","convert","rekey","mkdir"))OutlinedTextField(name,{name=it},label={Text(t(if(dialog=="mkdir")"mkdir" else "title"))},singleLine=true)
+            if(dialog in listOf("create","convert","rekey")){
                 toggle("chunked",chunked){chunked=it};Text(t("details"))
             }
-            if(dialog in listOf("create","change-password","open")){
+            if(dialog in listOf("open","rekey","create")){
+                if(dialog!="open")Options(t("method")+" · "+t(method),listOf("password","key","and","or"),t,!busy){
+                    method=it
+                    if(it=="key"){password="";repeat=""}
+                    if(it=="password")keyfile=null
+                }
+                if(dialog=="open"||method!="password"){
+                    Text(t("keyWarn"),style=MaterialTheme.typography.bodySmall)
+                    action("key"){if(keyfile!=null)keyfile=null else pick("key")}
+                    keyfile?.let{Text("✓ "+it.lastPathSegment.orEmpty())}
+                    if(dialog!="open")action("keygen"){host.picking=true;newKey.launch("SoroCrypt.sorokey")}
+                    if(status in listOf("io","unlock"))Text(t(status))
+                }
+            }
+            if(dialog=="open" && vault?.let{device.enabled(it)}==true && device.available())action("bio"){run("bio")}
+            if(dialog=="bio")OutlinedTextField(password,{password=it},label={Text(t("password"))},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Password))
+            if(dialog in listOf("change-password","open")||(dialog in listOf("create","rekey")&&method!="key")){
                 val kb=KeyboardOptions(keyboardType=KeyboardType.Password)
                 OutlinedTextField(password,{password=it},label={Text(t(if(dialog=="open")"password" else "newPassword"))},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=kb)
                 if(dialog!="open")OutlinedTextField(repeat,{repeat=it},label={Text(t("repeat"))},singleLine=true,visualTransformation=PasswordVisualTransformation(),keyboardOptions=kb)
                 if(status=="mismatch")Text(t(status))
             }
         }
-    },confirmButton={action(when(dialog){"move"->"moveHere";"duplicate"->"copyHere";else->"ok"}){run(dialog,file=vault)}},dismissButton={action("cancel"){dismiss()}})
+    },confirmButton={action(when(dialog){"move"->"moveHere";"duplicate"->"copyHere";else->"ok"}){if(dialog=="detailsVault")dismiss() else run(dialog,file=vault)}},dismissButton={action("cancel"){dismiss()}})
 }

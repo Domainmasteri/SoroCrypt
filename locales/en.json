@@ -118,5 +118,8 @@
   "keyWarn": "Experimental. Back up the key separately. OR depends on the weaker method.",
   "keygen": "Generate .sorokey",
   "rekey": "New vault with new credentials",
-  "detailsVault": "Vault details"
+  "detailsVault": "Vault details",
+  "bio": "Biometric unlock on this device",
+  "disableBio": "Disable biometric unlock",
+  "bioError": "Use your normal credentials. Check device biometrics."
 }

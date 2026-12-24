@@ -108,6 +108,7 @@ internal fun FileCard(e:Entry,grid:Boolean,path:Boolean,selected:Boolean,busy:Bo
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 internal fun Viewer(path:String,entries:List<Entry>,images:Images,t:(String)->String,select:(String?)->Unit){
     val pictures=remember(entries){entries.filter{it.image}}
     var zoom by remember(path){mutableFloatStateOf(1f)}

@@ -118,5 +118,8 @@
   "keyWarn": "Kokeellinen. Varmuuskopioi avain erikseen. TAI on heikomman tavan varassa.",
   "keygen": "Luo .sorokey",
   "rekey": "Uusi holvi uusilla tunnisteilla",
-  "detailsVault": "Holvin tiedot"
+  "detailsVault": "Holvin tiedot",
+  "bio": "Biometrinen avaus tällä laitteella",
+  "disableBio": "Poista biometrinen avaus käytöstä",
+  "bioError": "Käytä tavallista avaustapaa. Tarkista laitteen biometria."
 }

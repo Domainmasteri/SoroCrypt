@@ -118,5 +118,8 @@
   "keyWarn": "Experimentell. Schlüssel separat sichern. ODER hängt von der schwächeren Methode ab.",
   "keygen": ".sorokey erstellen",
   "rekey": "Neuer Tresor mit neuen Zugangsdaten",
-  "detailsVault": "Tresordetails"
+  "detailsVault": "Tresordetails",
+  "bio": "Biometrie auf diesem Gerät",
+  "disableBio": "Biometrie deaktivieren",
+  "bioError": "Normale Entsperrung verwenden und Biometrie prüfen."
 }

@@ -118,5 +118,8 @@
   "keyWarn": "Experimentellt. Spara nyckeln separat. ELLER beror på den svagare metoden.",
   "keygen": "Skapa .sorokey",
   "rekey": "Nytt valv med nya uppgifter",
-  "detailsVault": "Valvinformation"
+  "detailsVault": "Valvinformation",
+  "bio": "Biometrisk upplåsning på enheten",
+  "disableBio": "Stäng av biometrisk upplåsning",
+  "bioError": "Använd vanlig upplåsning. Kontrollera enhetens biometri."
 }

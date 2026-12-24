@@ -37,7 +37,8 @@
     <p id="info"></p>
     <nav id="tree"></nav>
     <button data-op="verify"></button><button data-op="convert"></button>
-    <button data-op="change-password"></button>
+    <button data-op="change-password"></button><button data-op="rekey"></button>
+    <button data-op="copy"></button><button data-op="destroy"></button>
   </div>
   <p data-t="local"></p>
  </aside>
@@ -54,6 +55,12 @@
       <select id="storage"><option value="single" data-t="single"></option><option value="chunked" data-t="chunked"></option></select>
       <p data-t="details"></p>
     </div>
+    <label id="methodLabel"><span data-t="method"></span>
+      <select id="method"><option value="password" data-t="password"></option><option value="key" data-t="key"></option>
+        <option value="and" data-t="and"></option><option value="or" data-t="or"></option></select></label>
+    <div class="bar"><button type="button" id="key" data-t="key"></button>
+      <button type="button" id="keygen" data-t="keygen"></button><span id="keyName"></span></div>
+    <p data-t="keyWarn"></p>
     <label for="password" id="passwordLabel"></label>
     <div class="bar"><input type="password" required id="password" autocomplete="off"><button type="button" id="generate" data-t="generate"></button></div>
     <div id="confirmation" hidden>
