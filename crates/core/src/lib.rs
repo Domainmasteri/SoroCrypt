@@ -272,20 +272,6 @@ pub fn import(path: &Path, password: &str, source: &Path) -> Result<()> {
     )
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn disk_and_cancellation_guards() {
-        let dir = tempfile::tempdir().unwrap();
-        assert!(space(&dir.path().join("v"), u64::MAX).is_err());
-        let progress = Progress::default();
-        let job = progress.begin();
-        progress.cancel.fetch_add(1, Ordering::SeqCst);
-        assert!(job.check().is_err());
-    }
-}
-
 pub fn generate_key() -> Result<Zeroizing<[u8; 32]>> {
     Ok(Zeroizing::new(crypto::random()?))
 }
@@ -319,4 +305,18 @@ fn write_key(path: &str) -> Result<()> {
     f.write_all(&key[..])?;
     f.sync_all()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn disk_and_cancellation_guards() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(space(&dir.path().join("v"), u64::MAX).is_err());
+        let progress = Progress::default();
+        let job = progress.begin();
+        progress.cancel.fetch_add(1, Ordering::SeqCst);
+        assert!(job.check().is_err());
+    }
 }

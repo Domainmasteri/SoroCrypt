@@ -23,3 +23,7 @@ Android B denotes the compiled Compose sources and arm64-v8a library. Linux A co
 * [Windows Hello](https://learn.microsoft.com/en-us/windows/apps/develop/security/windows-hello) describes device credentials for authentication. Before shipping an adapter, demonstrate per-use authorization to unwrap local material with hardware protection. A user-consent result on its own cannot unlock a vault.
 * [systemd-creds](https://www.freedesktop.org/software/systemd/man/250/systemd-creds.html) supports machine and TPM binding. Machine binding alone does not meet the project's per-use strong biometric requirement. No machine secret or plain keyring fallback is enabled.
 * [ImageDecoder](https://developer.android.com/reference/android/graphics/ImageDecoder) offers sampling during decoding. Evaluate it for HEIF on physical devices with an authenticated in-memory source, cancellation, dimension checks and no disk cache. Current Rust decoding checks dimensions and byte limits before decoding, then resizes the full raster. CPU and memory measurements on phones are still needed.
+
+## Local packaging evidence
+
+The server produced an ARM64 debug APK with SDK tools after the Gradle socket failure. Its debug signing certificate matched the previous APK. The production Gradle release path needs a login shell that supports local sockets. Ubuntu amd64 CLI, desktop ELF and DEB built. AppImage tooling and Windows build tools were unavailable. See the local package reports for the exact build paths and gaps.
