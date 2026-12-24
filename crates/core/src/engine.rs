@@ -32,6 +32,8 @@ pub struct Request {
     pub other: String,
     pub name: String,
     pub conflict: String,
+    pub text: String,
+    pub revision: String,
     pub method: String,
     pub keyfile: String,
     #[serde(skip)]
@@ -60,6 +62,9 @@ pub struct Engine {
 fn code(error: &anyhow::Error) -> &'static str {
     match error.to_string().as_str() {
         "incomplete" => "incomplete",
+        "textError" => "textError",
+        "pdfError" => "pdfError",
+        "staleText" => "staleText",
         "unlock" => "unlock",
         "changed" => "changed",
         "cancelled" => "cancelled",
@@ -143,6 +148,7 @@ impl Engine {
         let result = self.run(&request, docs);
         request.password.zeroize();
         request.next.zeroize();
+        request.text.zeroize();
         result.unwrap_or_else(|err| json!({"error":code(&err)}))
     }
     fn run(&self, r: &Request, docs: Option<&dyn Documents>) -> Result<Value> {
@@ -243,6 +249,8 @@ impl Engine {
                     result?;
                     return Ok(json!({"deleted":true}));
                 }
+                "rename-vault" | "relocate" => v.relocate(r, &job)?,
+                "read-text" | "read-pdf" => return v.document(r, &job),
                 "verify" => v.verify(&job)?,
                 "export" => v.export(Path::new(&r.other), &r.paths, docs, &job)?,
 
@@ -254,7 +262,7 @@ impl Engine {
                 .map(|e| json!({"path":e.path,"size":e.size,"directory":e.directory}))
                 .collect();
             Ok(
-                json!({"vaultId":format!("{:032x}",u128::from_be_bytes(v.keys.id)),"format":if v.header.len()==HEADER{"SORO0001"}else{"SORO0002"},"method":crypto::method(&v.header),"session":active.id,"items":items,"size":v.size(),"count":v.entries.iter().filter(|e|!e.directory).count(),"chunked":v.chunked,"readonly":v.readonly}),
+                json!({"location":v.path,"vaultId":format!("{:032x}",u128::from_be_bytes(v.keys.id)),"format":if v.header.len()==HEADER{"SORO0001"}else{"SORO0002"},"method":crypto::method(&v.header),"session":active.id,"items":items,"size":v.size(),"count":v.entries.iter().filter(|e|!e.directory).count(),"chunked":v.chunked,"readonly":v.readonly}),
             )
         })();
         if self.epoch.load(Ordering::SeqCst) != epoch {

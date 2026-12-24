@@ -2903,7 +2903,7 @@ dependencies = [
 
 [[package]]
 name = "sorocrypt-core"
-version = "0.3.0-alpha"
+version = "0.3.1-alpha"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2913,16 +2913,18 @@ dependencies = [
  "getrandom 0.4.4",
  "hkdf",
  "image",
+ "rustix",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+ "windows-sys 0.61.2",
  "zeroize",
 ]
 
 [[package]]
 name = "sorocrypt-desktop"
-version = "0.3.0-alpha"
+version = "0.3.1-alpha"
 dependencies = [
  "serde",
  "serde_json",

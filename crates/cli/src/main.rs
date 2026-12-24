@@ -6,7 +6,7 @@ type Messages = BTreeMap<String, String>;
 
 fn usage(t: &Messages) {
     println!(
-        "SoroCrypt 0.3.0-alpha\n{}\n{}: sorocrypt [--lang CODE]",
+        "SoroCrypt 0.3.1-alpha\n{}\n{}: sorocrypt [--lang CODE]",
         t["warning"], t["help"]
     );
     for (op, args) in [

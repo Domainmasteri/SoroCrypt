@@ -2,6 +2,7 @@ mod crypto;
 mod edit;
 mod engine;
 mod format;
+mod manage;
 mod preview;
 mod storage;
 pub use engine::{Documents, Engine, Request};

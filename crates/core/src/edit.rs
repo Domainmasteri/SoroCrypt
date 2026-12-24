@@ -36,6 +36,7 @@ fn selected(path: &str, set: &HashSet<String>) -> bool {
 enum Source {
     Local(PathBuf),
     Provider(String),
+    Text,
     Internal(usize, u64),
 }
 struct Plan {
@@ -257,6 +258,23 @@ impl Vault {
                     }
                 }
             }
+            "save-text" => {
+                ensure!(r.revision == self.revision(), "staleText");
+                ensure!(
+                    manage::text_path(&r.other) && !r.text.contains('\0'),
+                    "textError"
+                );
+                ensure!(r.text.len() <= manage::TEXT_LIMIT, "limit");
+                let idx = self
+                    .entries
+                    .iter()
+                    .position(|e| {
+                        e.path == r.other && !e.directory && e.size <= manage::TEXT_LIMIT as u64
+                    })
+                    .context("invalid")?;
+                originals[idx] = None;
+                plan.push(r.other.clone(), false, r.text.len() as u64, Source::Text)?;
+            }
             "delete" => {
                 ensure!(r.confirm && !r.paths.is_empty(), "confirm");
                 let set = selection(&self.entries, &r.paths)?;
@@ -477,6 +495,15 @@ impl Vault {
             }
             let mut file = match input {
                 Source::Local(path) => Some(regular(&path)?),
+                Source::Text => {
+                    if let Some(id) = e.blocks.first() {
+                        let bytes =
+                            seal(&self.keys.content, &e.aad(&self.keys, 0), r.text.as_bytes())?;
+                        writer.block(id, &bytes, false)?;
+                        job.add(r.text.len());
+                    }
+                    continue;
+                }
                 Source::Internal(idx, offset) => {
                     let src = internal.as_mut().context("invalid")?;
                     if !self.chunked {

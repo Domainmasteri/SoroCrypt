@@ -468,3 +468,90 @@ fn device_binding_requires_matching_header() -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn verified_location_and_documents() -> anyhow::Result<()> {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    for chunked in [false, true] {
+        let dir = tempdir()?;
+        let p = |s: &str| dir.path().join(s);
+        let e = Engine::default();
+        let pw = "public fixture";
+        let id=ok(&e,json!({"op":"create","method":"password","password":pw,"chunked":chunked,"path":p("old.soro")}))["session"].clone();
+        let pdf = b"%PDF-1.6\n% synthetic transport fixture\n%%EOF";
+        fs::write(p("file.pdf"), pdf)?;
+        fs::write(p("a.md"), "first")?;
+        fs::write(p("b.txt"), [0xff])?;
+        fs::write(p("c.txt"), vec![b'a'; 1048577])?;
+        ok(
+            &e,
+            json!({"op":"import","session":id,"paths":[p("a.md"),p("file.pdf"),p("b.txt"),p("c.txt")]}),
+        );
+        for (file, error) in [
+            ("b.txt", "textError"),
+            ("c.txt", "limit"),
+            ("file.pdf", "invalid"),
+        ] {
+            assert_eq!(
+                call(&e, json!({"op":"read-text","session":id,"other":file}))["error"],
+                error
+            );
+        }
+        let doc = ok(&e, json!({"op":"read-text","session":id,"other":"a.md"}));
+        assert_eq!(doc["text"], "first");
+        let text = "\u{feff}Hyvää päivää 🌲\r\n";
+        let edit = json!({"op":"save-text","session":id,"revision":doc["revision"],"other":"a.md","text":text});
+        ok(&e, edit.clone());
+        assert_eq!(call(&e, edit)["error"], "staleText");
+        assert_eq!(
+            ok(&e, json!({"op":"read-pdf","session":id,"other":"file.pdf"}))["pdf"],
+            STANDARD.encode(pdf)
+        );
+        fs::write(p("existing"), "keep")?;
+        for name in ["existing", "../new", "wrong/bad"] {
+            assert!(call(
+                &e,
+                json!({"op":"rename-vault","session":id,"confirm":true,"name":name})
+            )
+            .get("error")
+            .is_some());
+        }
+        assert_eq!(fs::read(p("existing"))?, b"keep");
+        ok(
+            &e,
+            json!({"op":"rename-vault","session":id,"confirm":true,"name":"Aä.soro"}),
+        );
+        assert!(!p("old.soro").exists());
+        assert!(call(
+            &e,
+            json!({"op":"relocate","session":id,"confirm":true,"other":p("missing/Aä.soro")})
+        )
+        .get("error")
+        .is_some());
+        fs::create_dir(p("dest"))?;
+        let destination = p("dest/Aä.soro");
+        let state = ok(
+            &e,
+            json!({"op":"relocate","session":id,"confirm":true,"other":destination}),
+        );
+        assert_eq!(state["location"], json!(destination));
+        ok(&e, json!({"op":"mkdir","session":id,"name":"after"}));
+        e.lock();
+        assert_eq!(sorocrypt_core::list(&p("Aä.soro"), pw)?.len(), 4);
+        assert_eq!(sorocrypt_core::list(&destination, pw)?.len(), 5);
+        sorocrypt_core::export(&destination, pw, &p("output"))?;
+        assert_eq!(fs::read(p("output/a.md"))?, text.as_bytes());
+        assert_eq!(fs::read(p("output/file.pdf"))?, pdf);
+        let ro = ok(
+            &e,
+            json!({"op":"open","readonly":true,"path":destination,"password":pw}),
+        );
+        for op in ["rename-vault", "save-text", "relocate"] {
+            assert_eq!(
+                call(&e, json!({"op":op,"session":ro["session"],"confirm":true}))["error"],
+                "readonly"
+            );
+        }
+    }
+    Ok(())
+}
