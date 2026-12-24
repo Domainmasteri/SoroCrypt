@@ -1,0 +1,13 @@
+[package]
+name = "sorocrypt-storage"
+edition.workspace = true
+rust-version.workspace = true
+version.workspace = true
+publish = false
+
+[dependencies]
+sha2 = "0.10"
+tempfile = "3.27"
+
+[dev-dependencies]
+sorocrypt-core = { path = "../core" }
