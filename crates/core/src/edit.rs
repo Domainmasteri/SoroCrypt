@@ -1,5 +1,6 @@
 use super::*;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::io::{Seek, SeekFrom};
 
 fn under(path: &str, root: &str) -> bool {
     path == root
@@ -35,6 +36,7 @@ fn selected(path: &str, set: &HashSet<String>) -> bool {
 enum Source {
     Local(PathBuf),
     Provider(String),
+    Internal(usize, u64),
 }
 struct Plan {
     inputs: Vec<Source>,
@@ -254,6 +256,98 @@ impl Vault {
                     }
                 }
             }
+            "move-to" | "duplicate" => {
+                ensure!(!r.paths.is_empty(), "invalid");
+                let set = selection(&self.entries, &r.paths)?;
+                let mut dest = r.other.clone();
+                ensure!(
+                    dest.is_empty() || self.entries.iter().any(|e| e.path == dest && e.directory),
+                    "invalid"
+                );
+                let mut taken: HashSet<_> =
+                    self.entries.iter().map(|e| e.path.to_lowercase()).collect();
+                if !r.name.is_empty() {
+                    component(&r.name).context("invalid")?;
+                    dest = child(&dest, &r.name);
+                    ensure!(taken.insert(dest.to_lowercase()), "exists");
+                    plan.push(dest.clone(), true, 0, Source::Local(PathBuf::new()))?;
+                }
+                let mut targets = HashMap::new();
+                let mut sequence = HashMap::new();
+                for e in &self.entries {
+                    let path = e.path.as_str();
+                    if !set.contains(path)
+                        || path
+                            .rsplit_once('/')
+                            .is_some_and(|(p, _)| selected(p, &set))
+                    {
+                        continue;
+                    }
+                    ensure!(!under(&dest, path), "invalid");
+                    let target = child(&dest, path.rsplit('/').next().unwrap());
+                    let mut candidate = target.clone();
+                    if !taken.insert(candidate.to_lowercase()) {
+                        match r.conflict.as_str() {
+                            "skip" => continue,
+                            "both" => {
+                                let number = sequence.entry(target.to_lowercase()).or_insert(1);
+                                let (stem, ext) = if !e.directory
+                                    && target.rsplit('/').next().unwrap().contains('.')
+                                {
+                                    let pos = target.rfind('.').unwrap();
+                                    target.split_at(pos)
+                                } else {
+                                    (target.as_str(), "")
+                                };
+                                loop {
+                                    *number += 1;
+                                    candidate = format!("{stem} ({number}){ext}");
+                                    if taken.insert(candidate.to_lowercase()) {
+                                        break;
+                                    }
+                                }
+                            }
+                            _ => anyhow::bail!("exists"),
+                        }
+                    }
+                    targets.insert(path, candidate);
+                }
+                let mut offset = 0;
+                let mut budget = MAX_INDEX;
+                for (idx, e) in self.entries.iter().enumerate() {
+                    job.check()?;
+                    let mut root = e.path.as_str();
+                    loop {
+                        if let Some(to) = targets.get(root) {
+                            let path = format!("{}{}", to, &e.path[root.len()..]);
+                            budget = budget
+                                .checked_sub(path.len() + 48 + 35 * e.blocks.len())
+                                .context("limit")?;
+                            if r.op == "duplicate" {
+                                plan.push(
+                                    path,
+                                    e.directory,
+                                    e.size,
+                                    Source::Internal(idx, offset),
+                                )?;
+                            } else {
+                                let item = originals[idx].as_mut().unwrap();
+                                item.path = path;
+                                for id in &mut item.blocks {
+                                    *id = new_id()?;
+                                }
+                            }
+                            break;
+                        }
+                        if let Some((parent, _)) = root.rsplit_once('/') {
+                            root = parent;
+                        } else {
+                            break;
+                        }
+                    }
+                    offset += e.size + 40 * e.blocks.len() as u64;
+                }
+            }
             "move" | "rename" => {
                 ensure!(r.paths.len() == 1, "invalid");
                 selection(&self.entries, &r.paths)?;
@@ -282,10 +376,14 @@ impl Vault {
             _ => anyhow::bail!("invalid"),
         }
         let mut entries: Vec<_> = originals.iter().flatten().cloned().collect();
-        let existing = entries.len();
+        let existing = entries.len() + usize::from(r.op == "move-to" && !r.name.is_empty());
         entries.append(&mut plan.entries);
         // Only directories change order. Single-file records retain their file order.
-        if matches!(r.op.as_str(), "move" | "rename") {
+        if r.op == "move-to" && !r.name.is_empty() {
+            // The new directory carries no data records.
+            plan.inputs.clear();
+        }
+        if matches!(r.op.as_str(), "move" | "rename" | "move-to") {
             entries.sort_by_key(|e| {
                 if e.directory {
                     e.path.matches('/').count()
@@ -338,6 +436,16 @@ impl Vault {
             }
         }
         reader.finish()?;
+        let mut internal = if r.op == "duplicate" {
+            Some(self.reader()?)
+        } else {
+            None
+        };
+        let start = if let Some(source) = &mut internal {
+            source.stream.stream_position()?
+        } else {
+            0
+        };
         for (e, input) in entries[existing..].iter().zip(plan.inputs) {
             job.check()?;
             if e.directory {
@@ -345,6 +453,25 @@ impl Vault {
             }
             let mut file = match input {
                 Source::Local(path) => Some(regular(&path)?),
+                Source::Internal(idx, offset) => {
+                    let src = internal.as_mut().context("invalid")?;
+                    if !self.chunked {
+                        src.stream.seek(SeekFrom::Start(start + offset))?;
+                    }
+                    let old = &self.entries[idx];
+                    for (i, id) in old.blocks.iter().enumerate() {
+                        job.check()?;
+                        let bytes = src.block(id, old.len_at(i) + 40)?;
+                        let data = open(&self.keys.content, &old.aad(&self.keys, i), &bytes)?;
+                        writer.block(
+                            &e.blocks[i],
+                            &seal(&self.keys.content, &e.aad(&self.keys, i), &data)?,
+                            false,
+                        )?;
+                        job.add(data.len());
+                    }
+                    continue;
+                }
                 Source::Provider(uri) => {
                     ensure!(provider.context("io")?.start(&uri), "io");
                     None

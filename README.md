@@ -2,7 +2,7 @@
 
 [Suomeksi](README.fi.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Roadmap](ROADMAP.md)
 
-**0.2.0-alpha. No independent audit. Use disposable synthetic data only. Keep the originals.**
+**0.3.0-alpha. No independent audit. Use disposable synthetic data only. Keep the originals.**
 
 SoroCrypt is an offline vault tool for local files and folders. A single file and a directory of encrypted objects share one format. Copying that directory to remote storage is up to you. No account, telemetry or network service is required at runtime.
 
@@ -12,7 +12,7 @@ The CLI and Tauri desktop share [the same catalog](locales) in Deutsch, English,
 
 Run `bash scripts/install-server.sh --check` and `bash scripts/fetch-server.sh` on Ubuntu 24.04 x86-64. The server scripts use project-local caches under .cache. Use `bash scripts/build-server.sh MODE` with check, cli, desktop, android-debug, android-release, windows or all. The all mode runs sequentially and excludes release signing. Only trusted builds should have access to signing material. Run `bash scripts/install-server.sh --audit-tools` separately to install cargo-audit and cargo-deny. GitHub Actions remains disabled.
 
-See [Android build instructions](apps/android/README.md), [OnePlus test guide](docs/TESTAUSOHJE.md) and [inactive update design](docs/UPDATES.md). On Windows run scripts/build-windows.ps1 from an x64 Visual Studio Developer PowerShell with C++ tools, Windows SDK, WebView2, Python, Node and stable Rust MSVC. Linux cross-builds need cargo-xwin, a configured MSVC target and NSIS. Check tool licensing before installing. Successful builds go to artifacts/0.2.0-alpha with SHA256SUMS. Check BUILD-REPORT.md and TEST-REPORT.md for actual evidence.
+See [Android build instructions](apps/android/README.md), [OnePlus test guide](docs/TESTAUSOHJE.md) and [inactive update design](docs/UPDATES.md). On Windows run scripts/build-windows.ps1 from an x64 Visual Studio Developer PowerShell with C++ tools, Windows SDK, WebView2, Python, Node and stable Rust MSVC. Linux cross-builds need cargo-xwin, a configured MSVC target and NSIS. Check tool licensing before installing. Successful builds go to artifacts/0.3.0-alpha with SHA256SUMS. Check BUILD-REPORT.md and TEST-REPORT.md for actual evidence.
 
 ## Build and try
 

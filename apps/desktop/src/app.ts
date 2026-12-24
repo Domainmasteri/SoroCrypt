@@ -1,6 +1,6 @@
-export {};
+import {matches} from "./search.js";
 type Item = { path:string; size:number; directory:boolean };
-type Reply = { session:string; items:Item[]; size:number; count:number; chunked:boolean;
+type Reply = { vaultId:string;format:string;method:string; session:string; items:Item[]; size:number; count:number; chunked:boolean;
   readonly:boolean; error?:string; text?:string; png?:string; done:number; total:number };
 type Params = Record<string,unknown>;
 declare global {
@@ -29,7 +29,9 @@ let creating=false, busy=false, grid=false, epoch=0, revision=0, idle=0, lastTou
 let folder="", history=[""], position=0, visible:Item[]=[];
 const selected=new Set<string>();
 const cache=new Map<string,Reply>();
-const writes=["files","tree","mkdir","move","rename","delete","change-password"];
+let clip:{op:string,paths:string[]}|null=null,anchor="",vaultPath="";
+const viewer=get("viewer") as HTMLDialogElement;
+const writes=["duplicate","destroy","files","tree","mkdir","move","rename","delete","change-password"];
 function status(key="",error=false){
   text("status",key?t(key):"");
   get("status").classList.toggle("error",error);
@@ -57,6 +59,7 @@ function clearPasswords(){
   (get("strength") as HTMLMeterElement).value=0;
 }
 function lock(){
+  clip=null;anchor=vaultPath="";viewer.close();resetMedia();observer.disconnect();pendingThumbs.clear();
   epoch++;revision++;state=null;busy=false;cache.clear();selected.clear();visible=[];
   history=[""];position=0;folder="";query.value="";
   dialog.close();get("fields").replaceChildren();
@@ -89,7 +92,7 @@ function saved(){
       b.title=path;
       const fav=savedList("favorites").includes(path);
       const star=button(fav?"★":"☆",()=>save("favorites",path,fav));star.title=t("favorites");
-      row.append(b,star);target.append(row);
+      row.append(b,star,button(t("forget"),()=>{save("recent",path,true);save("favorites",path,true)}));target.append(row);
     }
   }
 }
@@ -112,8 +115,8 @@ function updateButtons(){
   document.querySelectorAll<HTMLButtonElement>("[data-op]").forEach(b=>{
     const op=b.dataset.op!;
     b.disabled=busy||!!(state?.readonly&&writes.includes(op))||
-      (["rename","move"].includes(op)&&selected.size!==1)||
-      (["delete","selected"].includes(op)&&selected.size===0);
+      (["rename"].includes(op)&&selected.size!==1)||
+      (["delete","selected","move","duplicate"].includes(op)&&selected.size===0);
   });
   input("all").checked=visible.length>0&&selected.size===visible.length;
   text("amount",selected.size+" / "+visible.length);
@@ -131,17 +134,54 @@ function icon(item:Item){
     "M3 4h18v16H3z M3 17l6-6 4 4 3-3 5 5 M15 8h2":"M5 2h10l4 4v16H5z M14 2v6h5 M8 12h8 M8 16h6");
   svg.append(path);return svg;
 }
-let previewsRunning=false;
+const pendingThumbs=new Set<HTMLElement>();
+const observer=new IntersectionObserver(entries=>{
+  for(const entry of entries){
+    const el=entry.target as HTMLElement;
+    if(entry.isIntersecting&&el.isConnected)pendingThumbs.add(el);
+    else pendingThumbs.delete(el);
+  }
+  void previews();
+});
+let previewsRunning=false,mediaRev=0,current="",zoom=1;
+function resetMedia(){mediaRev++;current="";text("media","");text("caption","")}
+viewer.onclose=()=>{resetMedia();void previews()};
+get("dismiss").onclick=()=>viewer.close();
+async function show(path:string){
+  if(!state||busy||!input("previews").checked)return;
+  const rev=++mediaRev;
+  current=path;zoom=1;text("caption",path);text("media",t("busy"));
+  if(!viewer.open)viewer.showModal();
+  await call("cancel-preview");
+  while(previewsRunning&&rev===mediaRev)await new Promise(r=>setTimeout(r,25));
+  if(rev!==mediaRev)return;
+  const reply=await call("preview",{other:path});
+  if(rev!==mediaRev||!viewer.open)return;
+  if(reply.error==="busyError"){setTimeout(()=>{if(rev===mediaRev)void show(path)},100);return}
+  if(reply.png){
+    const image=new Image();image.alt=path;image.src="data:image/png;base64,"+reply.png;
+    image.onwheel=e=>{e.preventDefault();zoom=Math.max(1,Math.min(6,zoom*(e.deltaY<0?1.2:1/1.2)));image.style.width=zoom*100+"%";image.style.height=zoom*100+"%"};
+    get("media").replaceChildren(image);
+  }else text("media",reply.text??t(reply.error??"previewError"));
+}
+function step(n:number){
+  const images=visible.filter(e=>!e.directory&&/\.(png|jpe?g|webp)$/i.test(e.path));
+  if(images.length)void show(images[(images.findIndex(x=>x.path===current)+n+images.length)%images.length].path);
+}
+get("next").onclick=()=>step(1);get("prev").onclick=()=>step(-1);
+viewer.onkeydown=e=>{if(e.key==="ArrowLeft")step(-1);if(e.key==="ArrowRight")step(1)};
 async function previews(){
-  if(previewsRunning||busy||!grid||!input("previews").checked||!state)return;
+  if(previewsRunning||busy||viewer.open||!input("previews").checked||!state)return;
   previewsRunning=true;
   const rev=revision;
   try{
-    for(const el of Array.from(document.querySelectorAll<HTMLElement>("[data-preview]")).slice(0,20)){
-      if(rev!==revision||busy)return;
+    while(pendingThumbs.size&&!busy&&!viewer.open&&rev===revision){
+      const el=pendingThumbs.values().next().value!;
+      pendingThumbs.delete(el);
+      if(!el.isConnected||el.querySelector("img,pre"))continue;
       const path=el.dataset.preview!;
-      const result=cache.get(path)??await call("preview",{other:path});
-      if(rev!==revision||busy)return;
+      const result=cache.get(path)??await call("thumb",{other:path});
+      if(rev!==revision||busy||!el.isConnected)return;
       if(result.error)continue;
       if(cache.size>=20)cache.delete(cache.keys().next().value!);
       cache.set(path,result);
@@ -155,7 +195,7 @@ async function previews(){
 }
 function render(){
   if(!state)return;
-  revision++;
+  revision++;observer.disconnect();pendingThumbs.clear();if(previewsRunning)void call("cancel-preview");
   get("side").hidden=get("manager").hidden=false;get("homeNav").hidden=get("login").hidden=true;
   text("info",t(state.chunked?"chunked":"single")+" · "+state.count+" "+t("count")+" · "+bytes(state.size)+(state.readonly?" · "+t("readonly"):""));
   const tree=get("tree"),crumbs=get("crumbs");
@@ -167,10 +207,10 @@ function render(){
   crumbs.append(button(t("root"),()=>go("")));
   if(folder)folder.split("/").forEach((part,i)=>crumbs.append(button(part,()=>go(folder.split("/").slice(0,i+1).join("/")))));
   input("back").disabled=!position;input("forward").disabled=position===history.length-1;input("up").disabled=!folder;
-  const lang=language.value,needle=query.value.toLocaleLowerCase(lang);
+  const lang=language.value,needle=query.value;
   const collator=new Intl.Collator(lang,{numeric:true});
   const by=input("sort").value;
-  visible=state.items.filter(e=>parent(e.path)===folder&&base(e.path).toLocaleLowerCase(lang).includes(needle));
+  visible=state.items.filter(e=>matches(e.path,folder,needle,input("scope").value));
   visible.sort((a,b)=>(by==="size"?a.size-b.size:by==="type"?Number(b.directory)-Number(a.directory)||
     collator.compare(base(a.path).split(".").pop()!,base(b.path).split(".").pop()!):0)||collator.compare(a.path,b.path));
   text("layout",t(grid?"rows":"grid"));
@@ -180,15 +220,28 @@ function render(){
     const li=document.createElement("li"),box=document.createElement("input"),size=document.createElement("span");
     box.type="checkbox";box.checked=selected.has(item.path);box.setAttribute("aria-label",item.path);
     box.onchange=()=>{if(box.checked)selected.add(item.path);else selected.delete(item.path);updateButtons()};
-    const b=button(base(item.path),()=>item.directory?go(item.path):box.click());
+    const b=button(needle?item.path:base(item.path),()=>{});
+    b.onclick=e=>{
+      if(e.shiftKey&&anchor){
+        const a=visible.findIndex(x=>x.path===anchor),z=visible.indexOf(item);
+        if(a>=0)visible.slice(Math.min(a,z),Math.max(a,z)+1).forEach(x=>selected.add(x.path));
+        render();return;
+      }
+      anchor=item.path;
+      if(e.ctrlKey||e.metaKey||!item.directory)box.click();else go(item.path);
+    };
+    b.ondblclick=()=>{if(!item.directory)void show(item.path)};
+    if(needle)li.append(button(t("containing"),()=>go(parent(item.path))));
     size.textContent=item.directory?t("folder"):bytes(item.size);
     li.append(box,icon(item),b,size);
-    if(!item.directory&&item.size<=4194304&&/\.(jpe?g|png|webp|txt|md|log|csv)$/i.test(item.path))li.dataset.preview=item.path;
+    if(input("previews").checked&&(grid||input("listThumb").checked)&&!item.directory&&/\.(jpe?g|png|webp|txt|md|log|csv)$/i.test(item.path))li.dataset.preview=item.path;
+    if(li.dataset.preview)observer.observe(li);
+    if(!item.directory&&input("previews").checked)li.append(button(t("previews"),()=>void show(item.path)));
     li.oncontextmenu=e=>{
       e.preventDefault();if(busy)return;
       if(!box.checked){selected.clear();selected.add(item.path);render();}
       get("fields").replaceChildren();text("question",base(item.path));get("accept").hidden=true;
-      for(const op of ["selected","rename","move","delete"]){
+      for(const op of ["selected","rename","move","duplicate","delete"]){
         if(!document.querySelector<HTMLButtonElement>('[data-op="'+op+'"]')!.disabled)
           get("fields").append(button(t(op),()=>{dialog.close();void action(op)}));
       }
@@ -214,6 +267,7 @@ async function run(op:string,args:Params={}){
     if(speed>0)text("rate",bytes(speed)+"/s · "+Math.ceil(Math.max(0,r.total-r.done)/speed)+" s");
   },400);
   try{
+    if(previewsRunning)await call("cancel-preview");
     while(previewsRunning)await new Promise(resolve=>setTimeout(resolve,30));
     if(version!==epoch)return;
     const pending=call(op,args);delete args.password;delete args.next;
@@ -225,7 +279,8 @@ async function run(op:string,args:Params={}){
     }
     state=result;
     if(op==="open"||op==="create"){
-      const path=String(args.path);
+      const path=vaultPath=String(args.path);
+      input("previews").checked=localStorage.getItem("preview."+result.vaultId)==="1";
       if(input("remember").checked)save("recent",path);
       text("vaultName",base(path));input("path").value=input("title").value="";
       activity();
@@ -266,16 +321,21 @@ async function action(op:string){
     if(other&&version===epoch)await run(op==="convert"?op:"export",{other,paths:op==="selected"?paths:[],chunked:layout.value==="chunked"});
   }else if(op==="delete"){
     if(await ask("confirm",[],paths.slice(0,4).join(", ")))await run(op,{paths,confirm:true});
-  }else if(op==="move"){
-    const dir=document.createElement("select");
+  }else if(op==="move"||op==="duplicate"){
+    const dir=document.createElement("select"),conflict=document.createElement("select"),name=field("mkdir");
+    name.required=false;
+    const label=document.createElement("label");label.textContent=t("conflicts");label.append(conflict);
+    for(const mode of ["cancel","both","skip"])conflict.add(new Option(t(mode),mode));
     dir.add(new Option(t("root"),""));
-    for(const entry of state.items)if(entry.directory&&entry.path!==src&&!entry.path.startsWith(src+"/"))dir.add(new Option(entry.path,entry.path));
-    if(await ask(op,[dir],src))await run(op,{paths,other:join(dir.value,base(src))});
+    for(const entry of state.items)if(entry.directory)dir.add(new Option(entry.path,entry.path));
+    dir.value=folder;
+    if(await ask(op==="move"?"moveHere":"copyHere",[dir,name,label],String(paths.length)))
+      await run(op==="move"?"move-to":op,{paths,other:dir.value,name:name.value,conflict:conflict.value});
   }else if(op==="mkdir"||op==="rename"){
     const name=field(op);if(op==="rename")name.value=base(src);
     if(await ask(op,[name])){
       if(/[/\\]/.test(name.value))return status("invalid",true);
-      await run(op,{paths,name:name.value,other:op==="mkdir"?folder:join(folder,name.value)});
+      await run(op,{paths,name:name.value,other:op==="mkdir"?folder:join(parent(src),name.value)});
     }
   }else if(op==="change-password"){
     const next=field("newPassword",true),repeat=field("repeat",true);
@@ -320,8 +380,12 @@ get("forward").onclick=()=>go(history[++position],false);
 get("up").onclick=()=>go(parent(folder));
 query.oninput=()=>{selected.clear();render()};
 input("all").onchange=()=>{selected.clear();if(input("all").checked)visible.forEach(e=>selected.add(e.path));render()};
+input("scope").onchange=()=>{selected.clear();render()};
+input("scale").oninput=()=>get("items").style.setProperty("--tile",input("scale").value+"px");
+get("scale").setAttribute("aria-label",t("grid"));
+input("listThumb").onchange=render;
 input("sort").onchange=render;
-input("previews").onchange=()=>{cache.clear();render()};
+input("previews").onchange=()=>{if(state)localStorage.setItem("preview."+state.vaultId,input("previews").checked?"1":"0");cache.clear();render()};
 input("remember").checked=localStorage.remember==="1";
 input("remember").onchange=()=>{
   localStorage.remember=input("remember").checked?"1":"0";
@@ -346,10 +410,18 @@ document.documentElement.dataset.theme=theme.value;
 theme.onchange=()=>document.documentElement.dataset.theme=localStorage.theme=theme.value;
 for(const event of ["pointerdown","keydown","input"])document.addEventListener(event,activity);
 document.addEventListener("keydown",e=>{
-  if(!state||dialog.open)return;
+  if(!state)return;
   const mod=e.ctrlKey||e.metaKey;
   if(mod&&e.key.toLowerCase()==="l"){e.preventDefault();lock();return;}
+  if(dialog.open||viewer.open||busy)return;
   if(e.target instanceof HTMLInputElement&&e.target.type!=="checkbox")return;
+  if(mod&&!state.readonly&&["c","x","v"].includes(e.key)){
+    e.preventDefault();
+    if(e.key==="v"){
+      if(clip){const {op,paths}=clip;clip=null;void run(op,{paths,other:folder});}
+    }else if(selected.size)clip={op:e.key==="x"?"move-to":"duplicate",paths:[...selected]};
+    return;
+  }
   if(mod&&e.key==="a"){e.preventDefault();input("all").checked=false;input("all").click();}
   if(mod&&e.key==="f"){e.preventDefault();query.focus();}
   if(e.key==="Backspace")get("up").click();

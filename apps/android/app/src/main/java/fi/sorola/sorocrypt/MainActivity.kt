@@ -71,9 +71,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class Entry(val path: String, val size: Long, val dir: Boolean)
+
 private fun request(op: String) = JSONObject().put("op",op)
-private fun size(n: Long) = when {
+internal fun size(n: Long) = when {
     n >= 1L.shl(30) -> "%.1f GiB".format(n / 1073741824.0)
     n >= 1048576 -> "%.1f MiB".format(n / 1048576.0)
     n >= 1024 -> "%.1f KiB".format(n / 1024.0)
@@ -101,7 +101,16 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
     var dialog by remember { mutableStateOf("") }
     var items by remember { mutableStateOf(listOf<Entry>()) }
     var chosen by remember { mutableStateOf(setOf<String>()) }
-    var preview by remember { mutableStateOf<JSONObject?>(null) }
+    var preview by remember { mutableStateOf<String?>(null) }
+    var dest by remember { mutableStateOf("") }
+    var conflict by remember { mutableStateOf("cancel") }
+    var searchScope by remember { mutableStateOf("nested") }
+    var listThumb by remember { mutableStateOf(false) }
+    var vaultId by remember { mutableStateOf("") }
+    val prefs=remember{host.getSharedPreferences("registry",android.content.Context.MODE_PRIVATE)}
+    val images=remember(token){Images(provider,token)}
+    DisposableEffect(images){onDispose{images.clear()}}
+    val visible=remember(items,query,folder,searchScope){filterEntries(items,folder,query,searchScope)}
     var picker by remember { mutableStateOf("") }
     var copied by remember { mutableStateOf<File?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
@@ -114,6 +123,17 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
         val params = request(op).put("session",token).put("readonly",readonly).put("chunked",chunked)
         if (op=="create" || op=="open") params.put("password",password)
         if (op=="change-password") params.put("next",password)
+        when(op){
+            "move","duplicate"->params.put("op",if(op=="move")"move-to" else op)
+                .put("other",dest).put("paths",org.json.JSONArray(chosen)).put("name",name).put("conflict",conflict)
+            "rename"->{
+                if('/' in name||'\\' in name){status="invalid";return}
+                val dir=chosen.single().substringBeforeLast('/',"")
+                params.put("paths",org.json.JSONArray(chosen)).put("other",if(dir.isEmpty())name else "$dir/$name")
+            }
+            "delete"->params.put("confirm",true).put("paths",org.json.JSONArray(chosen))
+        }
+        images.clear()
         val currentName=name
         val currentFolder=folder
         val selected=chosen.toList()
@@ -121,6 +141,7 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
         password=""; repeat=""; name=""; dialog=""; busy=true; progress=0f; status="busy"; preview=null
         scope.launch {
             try {
+                withContext(Dispatchers.IO){dispatch(request("cancel-preview").toString(),provider)}
                 var target = file
                 val result = withContext(Dispatchers.IO) {
                     var success=false
@@ -147,7 +168,7 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                                 temporary=tmp
                                 params.put("op","convert").put("other",tmp.path).put("chunked",requireNotNull(currentVault).isDirectory)
                             }
-                            "preview" -> params.put("other",selected.single())
+
                         }
                         if(version!=host.generation) return@withContext JSONObject().put("error","locked")
                         val response=JSONObject(dispatch(params.toString(),provider))
@@ -169,10 +190,14 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                         if(status=="locked"||status=="changed")host.lock()
                     }
                     op=="file"||op=="folder" -> { copied=target; status="done" }
-                    op=="preview" -> {preview=result;status=""}
+
                     else -> {
                         token=result.getString("session")
-                        if(op=="create"||op=="open") vault=target
+                        if(op=="create"||op=="open"){
+                            vault=target
+                            vaultId=result.getString("vaultId")
+                            previews=prefs.getBoolean("preview.$vaultId",false)
+                        }
                         val array=result.getJSONArray("items")
                         items=List(array.length()){i->
                             val e=array.getJSONObject(i)
@@ -226,13 +251,27 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
             Checkbox(value,change,enabled=!busy);Text(t(key))
         }
     }
+    fun entryAction(key:String){
+        when(key){
+            "move","duplicate"->{dest=folder;conflict="cancel";name="";dialog=key}
+            "rename"->{name=chosen.single().substringAfterLast('/');dialog=key}
+            "delete"->dialog=key
+            "selected"->pick(key)
+            "containing"->navigate(chosen.single().substringBeforeLast('/',""))
+        }
+    }
+    fun actions(single:Boolean)=buildList{
+        if(single)add("containing")
+        add("selected")
+        if(!readonly){add("move");add("duplicate");if(single)add("rename");add("delete")}
+    }
     @Composable fun bar(content:@Composable RowScope.()->Unit){
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp),content=content)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically,content=content)
     }
     Column(Modifier.safeDrawingPadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         bar {
             Image(painterResource(R.drawable.vault),null,Modifier.size(42.dp))
-            Text("SoroCrypt · 0.2.0-alpha",style=MaterialTheme.typography.titleMedium,modifier=Modifier.padding(top=10.dp))
+            Text("SoroCrypt · 0.3.0-alpha",style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f).padding(start=8.dp))
             if(token.isNotEmpty()||busy)Button(onClick={host.lock()}){Text(t("lock"))}
         }
         if(status.isNotEmpty())Text(t(status))
@@ -242,7 +281,7 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
         }
         if(token.isEmpty()){
             Column(Modifier.verticalScroll(rememberScrollState())){
-                bar {codes.forEach{code->TextButton(onClick={language(code)}){Text(code.uppercase())}}}
+                Options(t("language"),codes,{it.uppercase()},!busy,language)
                 Text(t("warning"),color=MaterialTheme.colorScheme.error)
                 Text(t("private"))
                 action("create"){readonly=false;dialog="create"}
@@ -253,51 +292,81 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                 list.forEach{f->OutlinedButton(enabled=!busy,onClick={vault=f;dialog="open"}){Text(f.name)}}
             }
         }else{
-            Text(vault?.name.orEmpty()+" / "+folder)
             bar {
-                action("up",folder.isNotEmpty()){navigate(folder.substringBeforeLast('/',""))}
-                action(if(grid)"rows" else "grid"){grid=!grid}
-                action("all"){chosen=items.filter{it.path.substringBeforeLast('/',"")==folder&&it.path.substringAfterLast('/').contains(query,true)}.map{it.path}.toSet()}
-                toggle("previews",previews){previews=it;preview=null}
-                if(previews)action("previews",chosen.size==1&&items.any{it.path in chosen&&!it.dir}){run("preview")}
-            }
-            OutlinedTextField(query,{query=it;chosen=emptySet()},label={Text(t("search"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-            bar {
-                if(!readonly){
-                    action("files"){pick("files")};action("tree"){pick("tree")};action("mkdir"){dialog="mkdir"}
+                if(folder.isNotEmpty())TextButton(onClick={navigate(folder.substringBeforeLast('/',""))}){Text("↑")}
+                Text(vault?.name.orEmpty()+" / "+folder,Modifier.weight(1f),maxLines=2)
+                Options("⋮",buildList{
+                    add(if(grid)"rows" else "grid");add("previews");add("listThumb");add("all");add("verify");add("copy")
+                    add("export");add("convert");if(!readonly)add("change-password")
+                },{key->(if((key=="previews"&&previews)||(key=="listThumb"&&listThumb))"✓ " else "")+t(key)},!busy){key->
+                    when(key){
+                        "rows","grid"->grid=!grid
+                        "previews"->{previews=!previews;images.clear();prefs.edit().putBoolean("preview.$vaultId",previews).apply()}
+                        "listThumb"->listThumb=!listThumb
+                        "all"->chosen=visible.map{it.path}.toSet()
+                        "verify"->run(key)
+                        "copy","export"->pick(key)
+                        "convert"->{chunked=vault?.isFile==true;dialog=key}
+                        else->dialog=key
+                    }
                 }
-                action("selected",chosen.isNotEmpty()){pick("selected")}
-                action("export"){pick("export")}
             }
-            bar {
-                action("verify"){run("verify")};action("copy"){pick("copy")}
-                action("convert"){chunked=vault?.isFile==true;dialog="convert"}
-                if(!readonly)action("change-password"){dialog="change-password"}
+            if(chosen.isEmpty()){
+                bar{
+                    OutlinedTextField(query,{query=it;chosen=emptySet()},label={Text(t("search"))},singleLine=true,modifier=Modifier.weight(1f))
+                    Options(t("scope"),listOf("nested","here","everywhere"),{(if(it==searchScope)"✓ " else "")+t(it)},!busy){searchScope=it}
+                }
+                if(query.isNotEmpty())Text(t(searchScope)+" · "+visible.size)
+            }else{
+                bar{
+                    TextButton(onClick={chosen=emptySet()}){Text("× "+chosen.size+" / "+visible.size)}
+                    TextButton(onClick={chosen=visible.map{it.path}.toSet()}){Text(t("all"))}
+                    Options("⋮",actions(chosen.size==1),t,!busy,::entryAction)
+                }
             }
-            LazyVerticalGrid(columns=GridCells.Fixed(if(grid)2 else 1),modifier=Modifier.weight(1f)){
-                items(items.filter{it.path.substringBeforeLast('/',"")==folder&&it.path.substringAfterLast('/').contains(query,true)},key={it.path}){e->
-                    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                        Checkbox(e.path in chosen,{chosen=if(it)chosen+e.path else chosen-e.path},enabled=!busy)
-                        TextButton(enabled=!busy,onClick={
-                            if(e.dir)navigate(e.path) else chosen=if(e.path in chosen)chosen-e.path else chosen+e.path
-                        }){Text(e.path.substringAfterLast('/')+" · "+if(e.dir)t("folder")else size(e.size))}
+            Box(Modifier.weight(1f)){
+                if(visible.isEmpty())Text(t("empty"),Modifier.padding(24.dp))
+                LazyVerticalGrid(columns=GridCells.Fixed(if(grid)2 else 1),modifier=Modifier.fillMaxSize(),
+                    horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp),
+                    contentPadding=PaddingValues(bottom=84.dp)){
+                    items(visible,key={it.path}){e->
+                        val toggle={chosen=if(e.path in chosen)chosen-e.path else chosen+e.path}
+                        FileCard(e,grid,query.isNotEmpty(),e.path in chosen,busy,
+                            if(previews&&(grid||listThumb))images else null,actions(true),t,toggle,{
+                                when{
+                                    chosen.isNotEmpty()->toggle()
+                                    e.dir->navigate(e.path)
+                                    previews->preview=e.path
+                                    else->toggle()
+                                }
+                            }){key->chosen=setOf(e.path);entryAction(key)}
+                    }
+                }
+                if(!readonly&&!busy&&chosen.isEmpty()){
+                    var expanded by remember{mutableStateOf(false)}
+                    Box(Modifier.align(androidx.compose.ui.Alignment.BottomEnd)){
+                        FloatingActionButton(onClick={expanded=true}){Text("+",style=MaterialTheme.typography.headlineMedium)}
+                        DropdownMenu(expanded,{expanded=false}){
+                            listOf("files","tree","mkdir").forEach{key->
+                                DropdownMenuItem(text={Text(t(key))},onClick={expanded=false;if(key=="mkdir")dialog=key else pick(key)})
+                            }
+                        }
                     }
                 }
             }
         }
     }
     fun dismiss(){password="";repeat="";name="";dialog="";preview=null}
-    if(preview!=null){
-        val data=preview!!
-        AlertDialog(onDismissRequest={dismiss()},confirmButton={TextButton(onClick={dismiss()}){Text(t("ok"))}},text={
-            if(data.has("png")){
-                val bitmap=remember(data){val b=Base64.decode(data.getString("png"),Base64.DEFAULT);BitmapFactory.decodeByteArray(b,0,b.size)}
-                if(bitmap!=null)Image(bitmap.asImageBitmap(),null)
-            }else Text(data.optString("text"),Modifier.verticalScroll(rememberScrollState()))
-        })
-    }
+    preview?.let{Viewer(it,visible,images,t){path->preview=path}}
     if(dialog.isNotEmpty())AlertDialog(onDismissRequest={dismiss()},title={Text(t(dialog))},text={
         Column(Modifier.verticalScroll(rememberScrollState())){
+            if(dialog=="delete")Text(t("confirm")+" ("+chosen.size+")")
+            if(dialog in listOf("move","duplicate")){
+                Destination(items,dest,{dest=it},t)
+                OutlinedTextField(name,{name=it},label={Text(t("mkdir"))},singleLine=true)
+                Options(t("conflicts")+" · "+t(conflict),listOf("cancel","skip","both"),t){conflict=it}
+            }
+            if(dialog=="rename")OutlinedTextField(name,{name=it},label={Text(t("rename"))},singleLine=true)
             if(dialog in listOf("create","convert","mkdir"))OutlinedTextField(name,{name=it},label={Text(t(if(dialog=="mkdir")"mkdir" else "title"))},singleLine=true)
             if(dialog in listOf("create","convert")){
                 toggle("chunked",chunked){chunked=it};Text(t("details"))
@@ -309,5 +378,5 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                 if(status=="mismatch")Text(t(status))
             }
         }
-    },confirmButton={action("ok"){run(dialog,file=vault)}},dismissButton={action("cancel"){dismiss()}})
+    },confirmButton={action(when(dialog){"move"->"moveHere";"duplicate"->"copyHere";else->"ok"}){run(dialog,file=vault)}},dismissButton={action("cancel"){dismiss()}})
 }

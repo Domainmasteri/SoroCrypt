@@ -1,4 +1,4 @@
-# SoroCrypt 0.2.0-alpha – testausohje
+# SoroCrypt 0.3.0-alpha – testausohje
 
 Käytä vain keinotekoista aineistoa. Älä säilytä tärkeitä tiedostoja tämän version varassa. Säilytä aina alkuperäiset. Testaa vain itse luotettavasta lähdekoodista rakennettuja paketteja.
 

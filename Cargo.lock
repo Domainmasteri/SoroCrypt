@@ -990,7 +990,7 @@ checksum = "e8e2fb0f499abb4d162f2bedad68f5ef91a1682b5a03596ddb67efd37768d100"
 
 [[package]]
 name = "sorocrypt"
-version = "0.2.0-alpha"
+version = "0.3.0-alpha"
 dependencies = [
  "rpassword",
  "serde_json",
@@ -1000,7 +1000,7 @@ dependencies = [
 
 [[package]]
 name = "sorocrypt-core"
-version = "0.2.0-alpha"
+version = "0.3.0-alpha"
 dependencies = [
  "anyhow",
  "argon2",
@@ -1021,7 +1021,7 @@ dependencies = [
 
 [[package]]
 name = "sorocrypt-mobile"
-version = "0.2.0-alpha"
+version = "0.3.0-alpha"
 dependencies = [
  "hex",
  "serde_json",

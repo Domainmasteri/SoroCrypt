@@ -84,3 +84,10 @@ progress, input[type=checkbox], meter{accent-color:var(--accent)}
 #saved button{width:auto;max-width:100%}
 @media(prefers-reduced-motion:no-preference){button{transition:background .16s,border-color .16s}}
 @media(max-width:750px){main{grid-template-columns:minmax(0,1fr)}aside button,summary{display:inline-block;width:auto}#tree{display:flex}#tree button{flex:none}section{padding:15px}}
+#items.grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--tile,180px)),1fr))}
+#items:not(.grid) img,#items:not(.grid) pre{width:72px;height:54px}
+#viewer{box-sizing:border-box;width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;margin:0;border:0;border-radius:0}
+#media{height:78vh;overflow:auto;white-space:pre-wrap}
+#media img{display:block;width:100%;height:100%;object-fit:contain}
+li button, #saved button{overflow-wrap:anywhere;min-width:0}
+#fields select{max-width:100%}

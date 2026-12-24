@@ -1,6 +1,6 @@
 [package]
 name = "sorocrypt-desktop"
-version = "0.2.0-alpha"
+version = "0.3.0-alpha"
 edition = "2021"
 publish = false
 authors = ["SoroCrypt contributors"]

@@ -31,6 +31,7 @@ pub struct Request {
     pub paths: Vec<String>,
     pub other: String,
     pub name: String,
+    pub conflict: String,
     pub chunked: bool,
     pub readonly: bool,
     pub confirm: bool,
@@ -48,6 +49,8 @@ pub struct Engine {
     last: Mutex<Option<Instant>>,
     epoch: AtomicU64,
     progress: Progress,
+    decoding: Mutex<()>,
+    previews: Progress,
 }
 
 fn code(error: &anyhow::Error) -> &'static str {
@@ -92,6 +95,7 @@ impl Engine {
         }
     }
     fn invalidate(&self) {
+        self.previews.cancel.fetch_add(1, Ordering::SeqCst);
         self.epoch.fetch_add(1, Ordering::SeqCst);
         self.progress.cancel.fetch_add(1, Ordering::SeqCst);
         if let Ok(mut state) = self.state.try_lock() {
@@ -127,6 +131,29 @@ impl Engine {
             _ => {}
         }
         let epoch = self.epoch.load(Ordering::SeqCst);
+        if matches!(r.op.as_str(), "preview" | "thumb") {
+            let _slot = self
+                .decoding
+                .try_lock()
+                .map_err(|_| anyhow::anyhow!("busy"))?;
+            let job = self.previews.begin();
+            let data = {
+                let state = self.state.try_lock().map_err(|_| anyhow::anyhow!("busy"))?;
+                let active = state.as_ref().context("locked")?;
+                ensure!(active.id == r.session && active.epoch == epoch, "locked");
+                active.vault.preview_bytes(&r.other, &job)?
+            };
+            let output = preview::render(&data, &r.other, r.op == "thumb", &job)?;
+            ensure!(self.epoch.load(Ordering::SeqCst) == epoch, "locked");
+            job.check()?;
+            return Ok(output);
+        }
+        if r.op != "touch" {
+            self.previews.cancel.fetch_add(1, Ordering::SeqCst);
+        }
+        if r.op == "cancel-preview" {
+            return Ok(json!({}));
+        }
         let mut state = self.state.try_lock().map_err(|_| anyhow::anyhow!("busy"))?;
         let job = self.progress.begin();
         let result = (|| -> Result<Value> {
@@ -162,7 +189,7 @@ impl Engine {
                 "list" | "open" | "create" => {}
                 "verify" => v.verify(&job)?,
                 "export" => v.export(Path::new(&r.other), &r.paths, docs, &job)?,
-                "preview" => return v.preview(&r.other, &job),
+
                 _ => v.edit(r, docs, &job)?,
             }
             let items: Vec<_> = v

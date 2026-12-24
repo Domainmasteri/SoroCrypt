@@ -2903,7 +2903,7 @@ dependencies = [
 
 [[package]]
 name = "sorocrypt-core"
-version = "0.2.0-alpha"
+version = "0.3.0-alpha"
 dependencies = [
  "anyhow",
  "argon2",
@@ -2922,7 +2922,7 @@ dependencies = [
 
 [[package]]
 name = "sorocrypt-desktop"
-version = "0.2.0-alpha"
+version = "0.3.0-alpha"
 dependencies = [
  "serde",
  "serde_json",

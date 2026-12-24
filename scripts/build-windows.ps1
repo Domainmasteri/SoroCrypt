@@ -17,7 +17,7 @@ $target = 'x86_64-pc-windows-msvc'
 Invoke-Checked rustup @('target','add',$target)
 Invoke-Checked cargo @('test','--workspace','--release','--locked')
 Invoke-Checked cargo @('build','--release','--locked','--target',$target)
-$dest = New-Item -ItemType Directory -Force artifacts/0.2.0-alpha
+$dest = New-Item -ItemType Directory -Force artifacts/0.3.0-alpha
 $config = $null
 Push-Location apps/desktop
 try {

@@ -22,3 +22,4 @@ build/
 apps/android/app/src/main/jniLibs/
 apps/android/app/src/main/java/uniffi/
 apps/android/gradle/wrapper/gradle-wrapper.jar
+*.sorokey

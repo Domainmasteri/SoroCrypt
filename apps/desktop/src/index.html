@@ -13,7 +13,7 @@
     <circle cx="18" cy="18" r="17" fill="#103a42"/>
     <circle cx="18" cy="18" r="10" stroke="#81eed6" fill="none" stroke-width="2"/>
     <path d="M18 18v6" stroke="#81eed6" stroke-width="3"/><circle cx="18" cy="17" r="3" fill="#81eed6"/>
-  </svg>SoroCrypt <small>0.2.0-alpha</small></strong>
+  </svg>SoroCrypt <small>0.3.0-alpha</small></strong>
   <label><span data-t="language"></span><select id="language"></select></label>
   <label><span data-t="theme"></span><select id="theme">
     <option value="auto" data-t="auto"></option><option value="light" data-t="light"></option>
@@ -68,15 +68,18 @@
     <h1 id="vaultName"></h1>
     <div class="bar"><button id="back">←</button><button id="forward">→</button><button id="up">↑</button><nav id="crumbs"></nav></div>
     <div class="bar"><input type="search" id="query" autocomplete="off">
+      <label><span data-t="scope"></span><select id="scope">
+      <option value="nested" data-t="nested"></option><option value="here" data-t="here"></option><option value="everywhere" data-t="everywhere"></option></select></label>
       <select id="sort"><option value="name" data-t="sort"></option><option value="size" data-t="size"></option><option value="type" data-t="type"></option></select>
       <button id="layout"></button></div>
     <div class="bar">
       <button data-op="mkdir"></button><button data-op="files" class="primary"></button><button data-op="tree"></button>
       <button data-op="selected"></button><button data-op="export"></button>
-      <button data-op="rename"></button><button data-op="move"></button><button data-op="delete"></button>
+      <button data-op="rename"></button><button data-op="move"></button><button data-op="duplicate"></button><button data-op="delete"></button>
     </div>
     <div class="bar"><label><input id="all" type="checkbox"><span data-t="all"></span></label>
-      <label><input type="checkbox" id="previews"><span data-t="previews"></span></label><span id="amount"></span></div>
+      <label><input type="checkbox" id="previews"><span data-t="previews"></span></label><label><input id="listThumb" type="checkbox"><span data-t="listThumb"></span></label>
+      <input type="range" min="120" max="320" id="scale" value="180"><span id="amount" role="status"></span></div>
     <ul id="items"></ul>
   </div>
   <div id="progress" hidden><progress></progress> <span id="rate"></span> <button id="cancel" data-t="cancel"></button></div>
@@ -89,4 +92,5 @@
   <div class="bar"><button id="accept" class="primary" value="yes" data-t="ok"></button>
   <button value="no" formnovalidate data-t="cancel"></button></div>
 </form></dialog>
+<dialog id="viewer"><div class="bar"><button id="prev" data-t="back"></button><button id="next" data-t="forward"></button><button id="dismiss" data-t="close"></button></div><h2 id="caption"></h2><div id="media"></div></dialog>
 </body></html>

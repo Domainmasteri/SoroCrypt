@@ -8,7 +8,7 @@ import tempfile
 import time
 
 root = Path(__file__).resolve().parents[1]
-binary = root / "artifacts/0.2.0-alpha/sorocrypt"
+binary = root / "artifacts/0.3.0-alpha/sorocrypt"
 old, new = b"fixture only", b"fixture changed"
 
 

@@ -209,3 +209,104 @@ fn preview_and_stale_session() -> anyhow::Result<()> {
     assert!(image["png"].as_str().unwrap().starts_with("iVBOR"));
     Ok(())
 }
+
+#[test]
+fn batch_transfer() -> anyhow::Result<()> {
+    for chunked in [false, true] {
+        let dir = tempdir()?;
+        let p = |s: &str| dir.path().join(s);
+        fs::create_dir_all(p("A/B"))?;
+        fs::write(p("A/B/Ää.txt"), "exact 🌲")?;
+        fs::write(p("other"), "second")?;
+        let e = Engine::default();
+        let id = ok(
+            &e,
+            json!({"op":"create","chunked":chunked,"path":p("v"),"password":"public fixture"}),
+        )["session"]
+            .clone();
+        ok(
+            &e,
+            json!({"op":"import","session":id,"paths":[p("A"),p("other")]}),
+        );
+        for other in ["A", "A/B", "../", "missing", "other"] {
+            assert_eq!(
+                call(
+                    &e,
+                    json!({"op":"move-to","session":id,"paths":["A"],"other":other})
+                )["error"],
+                "invalid"
+            );
+        }
+        let targets = json!(["A", "other", "A/B", "A/B/Ää.txt", "other"]);
+        ok(
+            &e,
+            json!({"op":"duplicate","session":id,"name":"D","paths":targets}),
+        );
+        assert_eq!(
+            call(
+                &e,
+                json!({"op":"move-to","session":id,"other":"D","paths":targets})
+            )["error"],
+            "exists"
+        );
+        ok(
+            &e,
+            json!({"op":"move-to","session":id,"other":"D","paths":targets,"conflict":"both"}),
+        );
+        ok(&e, json!({"op":"export","session":id,"other":p("output")}));
+        assert!(!p("output/A").exists());
+        for sub in ["A", "A (2)"] {
+            assert_eq!(
+                fs::read(p(&format!("output/D/{sub}/B/Ää.txt")))?,
+                fs::read(p("A/B/Ää.txt"))?
+            );
+        }
+        assert_eq!(fs::read(p("output/D/other (2)"))?, b"second");
+    }
+    Ok(())
+}
+
+#[test]
+fn phone_photos() -> anyhow::Result<()> {
+    let dir = tempdir()?;
+    let p = |s: &str| dir.path().join(s);
+    let mut img = image::RgbImage::new(4000, 3000);
+    let mut x = 1u32;
+    for b in img.as_mut() {
+        x = x.wrapping_mul(1664525).wrapping_add(1013904223);
+        *b = (x >> 24) as u8;
+    }
+    img.save(p("big.jpg"))?;
+    assert!(p("big.jpg").metadata()?.len() > 4194304);
+    drop(img);
+    image::RgbImage::new(4000, 3000).save(p("big.png"))?;
+    image::RgbImage::new(8193, 10).save(p("limit.png"))?;
+    image::RgbImage::new(640, 480).save(p("x.webp"))?;
+    fs::write(p("bad.png"), "bad")?;
+    for chunked in [false, true] {
+        let e = Engine::default();
+        let id=ok(&e,json!({"op":"create","chunked":chunked,"path":p(if chunked{"c"}else{"v"}),"password":"public fixture"}))["session"].clone();
+        ok(
+            &e,
+            json!({"op":"import","session":id,"paths":[p("big.jpg"),p("big.png"),p("limit.png"),p("bad.png"),p("x.webp")]}),
+        );
+        for name in ["big.jpg", "big.png", "x.webp"] {
+            for op in ["thumb", "preview"] {
+                let result = ok(&e, json!({"op":op,"session":id,"other":name}));
+                assert!(result["png"].as_str().unwrap().starts_with("iVBOR"));
+            }
+        }
+        for name in ["limit.png", "bad.png"] {
+            assert_eq!(
+                call(&e, json!({"op":"preview","session":id,"other":name}))["error"],
+                "previewError"
+            );
+        }
+        e.lock();
+        assert_eq!(
+            call(&e, json!({"op":"preview","session":id,"other":"big.jpg"}))["error"],
+            "locked"
+        );
+    }
+    Ok(())
+}

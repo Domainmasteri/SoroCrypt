@@ -1,10 +1,10 @@
 # Roadmap
 
-## 0.2.0-alpha · local test build
+## 0.3.0-alpha · local test build
 
 Both graphical clients use the v1 Rust core. They support creating, opening, importing, browsing, locking, verifying, copying between layouts, exporting selections and changing passwords. Desktop adds path edits, keyboard shortcuts and optional history. Android uses private encrypted copies and explicit copy-out through the system picker. Preserve the source and verify the exported copy before changing devices. All five catalogs are shared.
 
-The Rust workspace, terminal workflow, Linux JVM bridge and catalog tests have run with synthetic inputs. Read the local BUILD-REPORT.md and TEST-REPORT.md in artifacts/0.2.0-alpha for package results. Generated packages stay out of Git. The [manual checklist](docs/TESTAUSOHJE.md) still requires a graphical desktop and phone.
+The Rust workspace, terminal workflow, Linux JVM bridge and catalog tests have run with synthetic inputs. Read the local BUILD-REPORT.md and TEST-REPORT.md in artifacts/0.3.0-alpha for package results. Generated packages stay out of Git. The [manual checklist](docs/TESTAUSOHJE.md) still requires a graphical desktop and phone.
 
 ## Next milestones in order
 
