@@ -182,7 +182,8 @@ impl Vault {
         provider: Option<&dyn Documents>,
         job: &Job,
     ) -> Result<()> {
-        let copy = r.op == "convert";
+        let rotate = r.op == "rekey";
+        let copy = r.op == "convert" || rotate;
         ensure!(copy || !self.readonly, "readonly");
         let target = if copy {
             PathBuf::from(&r.other)
@@ -208,6 +209,15 @@ impl Vault {
             budget: MAX_INDEX - self.manifest.len(),
         };
         let mut originals: Vec<Option<Entry>> = self.entries.iter().cloned().map(Some).collect();
+        let fresh = if rotate {
+            let k = Keys::fresh()?;
+            let key = read_key(&r.keyfile, provider)?;
+            header = k.wrap_v2(&r.method, &r.next, key.as_ref())?;
+            Some(k)
+        } else {
+            None
+        };
+        let destination_keys = fresh.as_ref().unwrap_or(&self.keys);
         match r.op.as_str() {
             "import" | "mkdir" => {
                 ensure!(
@@ -368,11 +378,16 @@ impl Vault {
                 }
             }
             "change-password" => {
-                header = self.keys.wrap(&r.next)?;
-                let changed = Keys::unlock(&header, &r.next)?;
+                ensure!(crypto::method(&self.header) == "password", "invalid");
+                header = if self.header.len() == HEADER {
+                    self.keys.wrap(&r.next)?
+                } else {
+                    self.keys.wrap_v2("password", &r.next, None)?
+                };
+                let changed = Keys::access(&header, &r.next, None)?;
                 decode(&changed, &self.manifest)?;
             }
-            "convert" => {}
+            "convert" | "rekey" => {}
             _ => anyhow::bail!("invalid"),
         }
         let mut entries: Vec<_> = originals.iter().flatten().cloned().collect();
@@ -393,7 +408,9 @@ impl Vault {
             });
         }
         validate(&entries).context("invalid")?;
-        let manifest = if copy || r.op == "change-password" {
+        let manifest = if rotate {
+            encode(destination_keys, &entries)?
+        } else if copy || r.op == "change-password" {
             self.manifest.clone()
         } else {
             encode(&self.keys, &entries)?
@@ -414,7 +431,10 @@ impl Vault {
                     .map(|(e, _)| stored(e))
                     .sum::<u64>()
         };
-        space(&target, space_needed + manifest.len() as u64 + 128)?;
+        space(
+            &target,
+            space_needed + manifest.len() as u64 + header.len() as u64 + 4,
+        )?;
         job.plan(self.size() + entries[existing..].iter().map(|e| e.size).sum::<u64>() + size);
         job.check()?;
         let mut writer = Writer::new(&target, chunked, !copy)?;
@@ -425,10 +445,14 @@ impl Vault {
                 let data = reader.block(id, old.len_at(i) + 40)?;
                 let clear = open(&self.keys.content, &old.aad(&self.keys, i), &data)?;
                 if let Some(e) = new {
-                    if e.path == old.path {
+                    if e.path == old.path && !rotate {
                         writer.block(id, &data, !copy)?;
                     } else {
-                        let bytes = seal(&self.keys.content, &e.aad(&self.keys, i), &clear)?;
+                        let bytes = seal(
+                            &destination_keys.content,
+                            &e.aad(destination_keys, i),
+                            &clear,
+                        )?;
                         writer.block(&e.blocks[i], &bytes, false)?;
                     }
                 }
@@ -502,11 +526,36 @@ impl Vault {
                 ensure!(provider.context("io")?.end(), "io");
             }
         }
-        writer.commit(&header, &manifest, &self.keys, job)?;
+        writer.commit(&header, &manifest, destination_keys, job)?;
         if !copy {
             self.entries = entries;
             self.header = header;
             self.manifest = manifest;
+        }
+        Ok(())
+    }
+}
+
+impl Vault {
+    pub(super) fn destroy(&self, r: &Request, job: &Job) -> Result<()> {
+        ensure!(!self.readonly, "readonly");
+        ensure!(
+            r.confirm && self.path.file_name().and_then(|v| v.to_str()) == Some(&r.name),
+            "confirm"
+        );
+        let _guard = lock(&self.path)?;
+        self.verify(job)?;
+        job.check()?;
+        // Never recurse into a user directory. Once the index is removed only
+        // ciphertext cleanup remains. Unreferenced files belong to no live entry.
+        fs::remove_file(storage::index(&self.path, self.chunked))?;
+        if self.chunked {
+            for id in self.entries.iter().flat_map(|e| &e.blocks) {
+                fs::remove_file(self.path.join(id)).context("incomplete")?;
+            }
+            if fs::read_dir(&self.path)?.next().is_none() {
+                fs::remove_dir(&self.path)?;
+            }
         }
         Ok(())
     }

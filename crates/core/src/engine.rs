@@ -32,6 +32,10 @@ pub struct Request {
     pub other: String,
     pub name: String,
     pub conflict: String,
+    pub method: String,
+    pub keyfile: String,
+    #[serde(skip)]
+    pub device: Option<crypto::Key>,
     pub chunked: bool,
     pub readonly: bool,
     pub confirm: bool,
@@ -55,6 +59,7 @@ pub struct Engine {
 
 fn code(error: &anyhow::Error) -> &'static str {
     match error.to_string().as_str() {
+        "incomplete" => "incomplete",
         "unlock" => "unlock",
         "changed" => "changed",
         "cancelled" => "cancelled",
@@ -87,7 +92,18 @@ impl Engine {
         });
         engine
     }
+    fn expire_stale(&self) {
+        if let Ok(mut state) = self.state.try_lock() {
+            if state
+                .as_ref()
+                .is_some_and(|s| s.epoch != self.epoch.load(Ordering::SeqCst))
+            {
+                *state = None;
+            }
+        }
+    }
     fn expire(&self) {
+        self.expire_stale();
         let mut last = self.last.lock().unwrap();
         if last.is_some_and(|t| t.elapsed() >= Duration::from_secs(300)) {
             *last = None;
@@ -106,6 +122,23 @@ impl Engine {
         *self.last.lock().unwrap() = None;
         self.invalidate();
     }
+    pub fn enroll(&self, session: &str, password: &str) -> Result<crypto::Key> {
+        self.expire();
+        let epoch = self.epoch.load(Ordering::SeqCst);
+        let header = {
+            let state = self.state.try_lock().map_err(|_| anyhow::anyhow!("busy"))?;
+            let active = state.as_ref().context("locked")?;
+            ensure!(
+                active.id == session && active.epoch == epoch && !active.vault.readonly,
+                "locked"
+            );
+            active.vault.reader()?;
+            active.vault.header.clone()
+        };
+        let material = crypto::device_material(&header, password)?;
+        ensure!(epoch == self.epoch.load(Ordering::SeqCst), "locked");
+        Ok(material)
+    }
     pub fn execute(&self, mut request: Request, docs: Option<&dyn Documents>) -> Value {
         let result = self.run(&request, docs);
         request.password.zeroize();
@@ -115,6 +148,10 @@ impl Engine {
     fn run(&self, r: &Request, docs: Option<&dyn Documents>) -> Result<Value> {
         self.expire();
         match r.op.as_str() {
+            "keygen" if docs.is_none() => {
+                write_key(&r.path)?;
+                return Ok(json!({}));
+            }
             "lock" => {
                 self.lock();
                 return Ok(json!({}));
@@ -141,7 +178,13 @@ impl Engine {
                 let state = self.state.try_lock().map_err(|_| anyhow::anyhow!("busy"))?;
                 let active = state.as_ref().context("locked")?;
                 ensure!(active.id == r.session && active.epoch == epoch, "locked");
-                active.vault.preview_bytes(&r.other, &job)?
+                let bytes = active.vault.preview_bytes(&r.other, &job);
+                if self.epoch.load(Ordering::SeqCst) != epoch {
+                    drop(state);
+                    self.expire_stale();
+                    anyhow::bail!("locked");
+                }
+                bytes?
             };
             let output = preview::render(&data, &r.other, r.op == "thumb", &job)?;
             ensure!(self.epoch.load(Ordering::SeqCst) == epoch, "locked");
@@ -160,10 +203,17 @@ impl Engine {
             if matches!(r.op.as_str(), "open" | "create") {
                 *state = None;
                 let path = Path::new(&r.path);
-                let mut vault = if r.op == "create" {
-                    create_vault(path, &r.password, r.chunked, &job)?
+                let key = read_key(&r.keyfile, docs)?;
+                let mut vault = if let Some(device) = &r.device {
+                    ensure!(
+                        r.op == "open" && key.is_none() && r.password.is_empty(),
+                        "unlock"
+                    );
+                    Vault::unlock_with(path, |h| Keys::device(h, device))?
+                } else if r.op == "create" {
+                    create_using(path, &r.password, r.chunked, &job, &r.method, key.as_ref())?
                 } else {
-                    Vault::load(path, &r.password)?
+                    Vault::with_key(path, &r.password, key.as_ref())?
                 };
                 job.check()?;
                 vault.readonly = r.readonly;
@@ -187,6 +237,12 @@ impl Engine {
             match r.op.as_str() {
                 "touch" => return Ok(json!({})),
                 "list" | "open" | "create" => {}
+                "destroy" => {
+                    let result = v.destroy(r, &job);
+                    *state = None;
+                    result?;
+                    return Ok(json!({"deleted":true}));
+                }
                 "verify" => v.verify(&job)?,
                 "export" => v.export(Path::new(&r.other), &r.paths, docs, &job)?,
 
@@ -198,7 +254,7 @@ impl Engine {
                 .map(|e| json!({"path":e.path,"size":e.size,"directory":e.directory}))
                 .collect();
             Ok(
-                json!({"session":active.id,"items":items,"size":v.size(),"count":v.entries.iter().filter(|e|!e.directory).count(),"chunked":v.chunked,"readonly":v.readonly}),
+                json!({"vaultId":format!("{:032x}",u128::from_be_bytes(v.keys.id)),"format":if v.header.len()==HEADER{"SORO0001"}else{"SORO0002"},"method":crypto::method(&v.header),"session":active.id,"items":items,"size":v.size(),"count":v.entries.iter().filter(|e|!e.directory).count(),"chunked":v.chunked,"readonly":v.readonly}),
             )
         })();
         if self.epoch.load(Ordering::SeqCst) != epoch {

@@ -310,3 +310,161 @@ fn phone_photos() -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn remove_authenticated_files_only() -> anyhow::Result<()> {
+    for chunked in [false, true] {
+        let dir = tempdir()?;
+        let path = dir.path().join("v.soro");
+        let e = Engine::default();
+        ok(
+            &e,
+            json!({"op":"create","path":path,"password":"public fixture","chunked":chunked}),
+        );
+        if chunked {
+            fs::write(path.join("external"), "keep")?
+        }
+        for (ro, name, confirm) in [
+            (true, "v.soro", true),
+            (false, "wrong", true),
+            (false, "v.soro", false),
+            (false, "v.soro", true),
+        ] {
+            let id = ok(
+                &e,
+                json!({"op":"open","readonly":ro,"path":path,"password":"public fixture"}),
+            )["session"]
+                .clone();
+            let reply = call(
+                &e,
+                json!({"op":"destroy","session":id,"name":name,"confirm":confirm}),
+            );
+            if ro || name != "v.soro" || !confirm {
+                assert!(reply.get("error").is_some());
+                assert!(path.exists());
+            } else {
+                assert_eq!(reply["deleted"], true);
+            }
+        }
+        if chunked {
+            assert_eq!(fs::read(path.join("external"))?, b"keep");
+            assert!(!path.join("index").exists())
+        } else {
+            assert!(!path.exists())
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn portable_credentials() -> anyhow::Result<()> {
+    let dir = tempdir()?;
+    let p = |s: &str| dir.path().join(s);
+    let pw = "Päivää 🌲 Straße 漢字";
+    let engine = Engine::default();
+    let e = &engine;
+    for key in ["key.sorokey", "other"] {
+        ok(e, json!({"op":"keygen","path":p(key)}));
+    }
+    fs::create_dir(p("移動"))?;
+    fs::rename(p("key.sorokey"), p("移動/key"))?;
+    let file = p("移動/key");
+    let source = p("public.soro");
+    let bytes = hex::decode(include_str!("../../../tests/v1.hex").trim())?;
+    fs::write(&source, &bytes)?;
+    for method in ["password", "key", "and", "or"] {
+        let id = ok(
+            e,
+            json!({"op":"open","path":source,"password":"fixture only"}),
+        )["session"]
+            .clone();
+        let path = p(method);
+        let password = if method == "key" { "" } else { pw };
+        let keyfile = if method == "password" {
+            ""
+        } else {
+            file.to_str().unwrap()
+        };
+        ok(
+            e,
+            json!({"op":"rekey","session":id,"other":path,"method":method,"next":password,"keyfile":keyfile}),
+        );
+        e.lock();
+        assert_eq!(fs::read(&source)?, bytes);
+        let mut current = path;
+        for chunked in [false, true] {
+            let login = |pwd: &str, key: &str| json!({"op":"open","path":current,"password":pwd,"keyfile":key});
+            assert_eq!(
+                call(e, login(password, p("other").to_str().unwrap()))["error"],
+                "unlock"
+            );
+            if matches!(method, "key" | "and") {
+                assert_eq!(call(e, login(password, ""))["error"], "unlock");
+            }
+            if method == "and" {
+                assert_eq!(call(e, login("", keyfile))["error"], "unlock");
+            }
+            if method == "or" {
+                ok(e, login("", keyfile));
+            }
+            let info = ok(
+                e,
+                login(password, if method == "or" { "" } else { keyfile }),
+            );
+            assert_eq!(info["format"], "SORO0002");
+            assert_eq!(info["method"], method);
+            let dst = p(&format!("out-{method}-{chunked}"));
+            ok(
+                e,
+                json!({"op":"export","session":info["session"],"other":dst}),
+            );
+            assert_eq!(fs::read(dst.join("test/ä.txt"))?, "päivää 🌲".as_bytes());
+            let next = p(&format!("{method}-{chunked}"));
+            ok(
+                e,
+                json!({"op":"convert","session":info["session"],"other":next,"chunked":!chunked}),
+            );
+            current = next;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn device_binding_requires_matching_header() -> anyhow::Result<()> {
+    let dir = tempdir()?;
+    let e = Engine::default();
+    let pw = "public fixture";
+    for method in ["", "password"] {
+        let path = dir.path().join(format!("v{method}"));
+        let id = ok(
+            &e,
+            json!({"op":"create","method":method,"path":path,"password":pw}),
+        )["session"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        assert!(e.enroll(&id, "wrong").is_err());
+        let material = e.enroll(&id, pw)?;
+        e.lock();
+        assert!(e.enroll(&id, pw).is_err());
+        let open = || {
+            e.execute(
+                Request {
+                    op: "open".into(),
+                    path: path.to_str().unwrap().into(),
+                    device: Some(material.clone()),
+                    ..Request::default()
+                },
+                None,
+            )
+        };
+        let device = open();
+        ok(
+            &e,
+            json!({"op":"change-password","next":"replacement passphrase","session":device["session"]}),
+        );
+        assert_eq!(open()["error"], "unlock");
+    }
+    Ok(())
+}

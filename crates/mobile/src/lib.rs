@@ -90,3 +90,39 @@ mod tests {
         sorocrypt_core::verify(&copy, "fixture only").unwrap();
     }
 }
+
+#[uniffi::export]
+pub fn new_key_file() -> Vec<u8> {
+    sorocrypt_core::generate_key()
+        .map(|bytes| bytes.to_vec())
+        .unwrap_or_default()
+}
+
+#[uniffi::export]
+pub fn enroll_device(session: String, password: String) -> Vec<u8> {
+    let password = Zeroizing::new(password);
+    ENGINE
+        .enroll(&session, &password)
+        .map(|k| k.to_vec())
+        .unwrap_or_default()
+}
+
+#[uniffi::export]
+pub fn open_device(path: String, readonly: bool, material: Vec<u8>) -> String {
+    let data = Zeroizing::new(material);
+    let Ok(bytes) = <[u8; 32]>::try_from(&data[..]) else {
+        return r#"{"error":"unlock"}"#.into();
+    };
+    ENGINE
+        .execute(
+            Request {
+                op: "open".into(),
+                path,
+                readonly,
+                device: Some(Zeroizing::new(bytes)),
+                ..Request::default()
+            },
+            None,
+        )
+        .to_string()
+}
