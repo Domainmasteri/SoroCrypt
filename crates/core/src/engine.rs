@@ -264,3 +264,34 @@ impl Engine {
         result
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn idle_lock_cancels_previews_and_clears_state() {
+        let engine = Engine::default();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("v.soro");
+        std::fs::write(
+            &path,
+            hex::decode(include_str!("../../../tests/v1.hex").trim()).unwrap(),
+        )
+        .unwrap();
+        let info = engine.execute(
+            Request {
+                op: "open".into(),
+                path: path.to_str().unwrap().into(),
+                password: "fixture only".into(),
+                ..Request::default()
+            },
+            None,
+        );
+        assert!(info.get("session").is_some());
+        let job = engine.previews.begin();
+        *engine.last.lock().unwrap() = Some(Instant::now() - Duration::from_secs(301));
+        engine.expire();
+        assert!(engine.state.lock().unwrap().is_none());
+        assert!(job.check().is_err());
+    }
+}

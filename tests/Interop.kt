@@ -1,6 +1,7 @@
 import uniffi.sorocrypt_mobile.Streams
 import uniffi.sorocrypt_mobile.dispatch
 import uniffi.sorocrypt_mobile.lockVault
+import uniffi.sorocrypt_mobile.newKeyFile
 import java.io.File
 import java.nio.file.Files
 
@@ -36,8 +37,20 @@ fun main() {
         check(!call("export").contains("\"error\""))
         check(streams.result.getValue("test/ä.txt").decodeToString()=="päivää 🌲")
         check(streams.result.getValue("sample.bin").contentEquals(ByteArray(8192){42}))
+        check(newKeyFile().size==32)
+        val rotated=File(dir,"rotation.soro")
+        val response=call("rekey",""","other":"$rotated","method":"and","next":"päivää 🌲 fixture","keyfile":"test-uri","chunked":true""")
+        check(!response.contains("\"error\""))
+        lockVault()
+        val credentials="""{"op":"open","path":"$rotated","password":"päivää 🌲 fixture","keyfile":"test-uri"}"""
+        val reopened=dispatch(credentials,streams)
+        check(reopened.contains("SORO0002"))
+        val id=requireNotNull(Regex(""""session":"([0-9a-f]{32})"""").find(reopened)).groupValues[1]
+        streams.result.clear()
+        check(!dispatch("""{"op":"export","session":"$id"}""",streams).contains("\"error\""))
+        check(streams.result.getValue("sample.bin").contentEquals(ByteArray(8192){42}))
         lockVault()
         check(call("list").contains("\"locked\""))
-        println("JVM → UniFFI → Rust v1 import/export/lock OK")
+        println("JVM → UniFFI → Rust v1 import, v2 AND rotation, export and lock OK")
     } finally { dir.deleteRecursively() }
 }

@@ -19,7 +19,7 @@ export CARGO_PROFILE_RELEASE_OPT_LEVEL=1 CARGO_PROFILE_RELEASE_DEBUG=0
 export ANDROID_USER_HOME="$PWD/.cache/android-home"
 export XDG_CACHE_HOME="$PWD/.cache/xdg"
 unset ANDROID_SDK_HOME
-version=0.3.0-alpha
+version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["workspace"]["package"]["version"])')
 dest="$PWD/artifacts/$version"
 mkdir -p "$dest" "$ANDROID_USER_HOME" "$XDG_CACHE_HOME"
 if [[ $mode != all ]]; then
@@ -43,8 +43,13 @@ if (( $(awk '/MemAvailable/{print $2}' /proc/meminfo) < 3145728 || $(df -Pk .|aw
   echo 'Insufficient build headroom (3 GiB available memory, 8 GiB disk).' >&2; exit 1
 fi
 desktop_deps() {
-  if [[ ! -x node_modules/.bin/tauri || ! -x node_modules/.bin/tsc || package-lock.json -nt node_modules/.package-lock.json ]]; then
+  if [[ ! -x node_modules/.bin/tauri || ! -x node_modules/.bin/tsc || ! -f node_modules/.package-lock.json ]]; then
     npm ci --no-fund --no-audit
+  elif [[ package-lock.json -nt node_modules/.package-lock.json ]]; then
+    # A product version bump alone doesn't require reinstalling dependencies.
+    node -e 'const a=require("./package-lock.json").packages,b=require("./node_modules/.package-lock.json").packages;
+      for(const [key,p] of Object.entries(a))if(key&&(!p.optional||b[key])&&b[key]?.integrity!==p.integrity)process.exit(1)' ||
+      npm ci --no-fund --no-audit
   fi
 }
 case "$mode" in
@@ -60,6 +65,7 @@ case "$mode" in
     cargo test --workspace --locked --release
     cargo clippy --workspace --release --locked --all-targets
     (cd apps/desktop; desktop_deps; npm run build; cd src-tauri; cargo clippy --release --locked --all-targets)
+    node --experimental-default-type=module tests/search.mjs
     for project in . apps/desktop/src-tauri; do
       (cd "$project"; cargo audit; cargo deny check advisories bans sources)
     done
@@ -75,9 +81,9 @@ case "$mode" in
     desktop_deps
     npm run desktop -- --bundles deb
     install -m755 src-tauri/target/release/sorocrypt-desktop "$dest/SoroCrypt-$version-linux-amd64"
-    cp src-tauri/target/release/bundle/deb/*.deb "$dest/"
+    cp src-tauri/target/release/bundle/deb/*_"$version"_amd64.deb "$dest/"
     if npm run desktop -- --bundles appimage; then
-      cp src-tauri/target/release/bundle/appimage/*.AppImage "$dest/"
+      cp src-tauri/target/release/bundle/appimage/*"$version"*.AppImage "$dest/"
     else echo '- AppImage unavailable' >> "$dest/BUILD-REPORT.md"; fi
     ;;
   android-debug|android-release)

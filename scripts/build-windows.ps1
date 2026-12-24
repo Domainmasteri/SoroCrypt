@@ -17,7 +17,9 @@ $target = 'x86_64-pc-windows-msvc'
 Invoke-Checked rustup @('target','add',$target)
 Invoke-Checked cargo @('test','--workspace','--release','--locked')
 Invoke-Checked cargo @('build','--release','--locked','--target',$target)
-$dest = New-Item -ItemType Directory -Force artifacts/0.3.0-alpha
+$version = (Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).version
+$dest = New-Item -ItemType Directory -Force "artifacts/$version"
+Copy-Item docs/TESTAUSOHJE.md $dest
 $config = $null
 Push-Location apps/desktop
 try {
@@ -29,7 +31,10 @@ try {
     Invoke-Checked npm.cmd @('run','desktop','--','--target',$target,'--bundles','nsis,msi','--config',$config)
     $out = "src-tauri/target/$target/release"
     Copy-Item "$out/sorocrypt-desktop.exe" "$dest/SoroCrypt.exe"
-    Copy-Item "$out/bundle/nsis/*.exe","$out/bundle/msi/*.msi" $dest
+    $installer = @(Get-ChildItem "$out/bundle/nsis/*$version*.exe")
+    if ($installer.Count -ne 1) { throw "Expected one NSIS installer for $version" }
+    Copy-Item $installer[0].FullName "$dest/SoroCrypt-$version-Setup.exe"
+    Copy-Item "$out/bundle/msi/*$version*.msi" $dest
 } finally {
     if ($config -and (Test-Path $config)) { Remove-Item $config }
     Pop-Location
