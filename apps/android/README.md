@@ -18,7 +18,7 @@ The build generates Kotlin bindings with the pinned UniFFI version and builds th
 
 The app requests no broad storage or network permissions. Incoming encrypted vaults are copied to a fresh app-private folder or file under noBackupFilesDir. The external source remains unchanged. Treat providers as sequential streams with no guaranteed seek or atomic replace. Readability and writability are checked on actual documents and every operation must also succeed. Never reinterpret a content URI as a path. Unknown lengths, automatically renamed outputs or providers that reject nested directories can cause a failed operation. Import reads exact byte counts through callbacks and verifies EOF. Plaintext export writes authenticated chunks directly to fresh documents inside a unique directory. A failed transfer can leave an INCOMPLETE marker. Check exported content independently.
 
-Save encrypted copy converts into app-private ciphertext first. Only the authenticated live object set is copied to the provider. The new folder contains one file or the index and blocks. Wait for the provider transfer to finish. Verify by reopening the destination before removing any local data. App uninstall removes internal copies. No biometrics, sync, in-place provider changes, persistent URI grants or updater are enabled.
+Save encrypted copy converts into app-private ciphertext first. Only the authenticated live object set is copied to the provider. The new folder contains one file or the index and blocks. Wait for the provider transfer to finish. Verify by reopening the destination before removing any local data. App uninstall removes internal copies. No sync, in-place provider replacement or updater is enabled.
 
 ## Release signing
 
@@ -29,3 +29,9 @@ bash scripts/build-server.sh android-release
 ```
 
 The script removes both projects' signing variables for ordinary builds, including all. It supplies the SoroCrypt properties path only to the release Gradle subprocess. The Gradle script retains the four-variable legacy fallback for standalone builds. The server command requires the properties file. It checks signatures with apksigner before collecting APKs in artifacts/0.3.0-alpha. Verify signer identity independently before distribution.
+
+## Alpha 3 additions
+
+Create with a selected SAF tree to publish new encrypted versions after changes. Keep the private working copy. A provider can revoke access. Re-select the folder if needed. The external action on an unlocked local vault also attaches a destination for an older private vault. The explicit encrypted copy action is a one-time export. The app attempts to retain tree grants and compares the written generation byte for byte. Older generations stay intact.
+
+The system biometric prompt is optional for password-only vaults on API 30+ with strong biometric hardware and an authentication-bound Android Keystore key. Enrollment needs the password again. The device does not store a password. AndroidX Biometric is not bundled. Test with a disposable vault and recheck normal opening after biometric enrollment changes.

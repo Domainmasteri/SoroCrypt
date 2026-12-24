@@ -1,15 +1,13 @@
 # Roadmap
 
-## 0.3.0-alpha · local test build
+## 0.3.0-alpha · local tests
 
-Both graphical clients use the v1 Rust core. They support creating, opening, importing, browsing, locking, verifying, copying between layouts, exporting selections and changing passwords. Desktop adds path edits, keyboard shortcuts and optional history. Android uses private encrypted copies and explicit copy-out through the system picker. Preserve the source and verify the exported copy before changing devices. All five catalogs are shared.
+See [platform evidence](docs/PLATFORM_SUPPORT.md) and [manual tests](docs/TESTAUSOHJE.md). The two graphical clients now support internal batch transfers, scoped search, image viewing, portable credentials, separate rotated copies and authenticated local deletion. Android has a local registry, external generation copies and a password-only quick unlock adapter. Keep synthetic originals. The 0.2 fixture remains a required compatibility check.
 
-The Rust workspace, terminal workflow, Linux JVM bridge and catalog tests have run with synthetic inputs. Read the local BUILD-REPORT.md and TEST-REPORT.md in artifacts/0.3.0-alpha for package results. Generated packages stay out of Git. The [manual checklist](docs/TESTAUSOHJE.md) still requires a graphical desktop and phone.
+## Next milestones
 
-## Next milestones in order
-
-1. Complete Windows packaging, phone and desktop acceptance, and the two-way vault transfer. Verify installer identity and dependency advisories. Exercise accessibility and each translation with native speakers.
-2. Test interruption, quota exhaustion, deep trees, hostile filesystem changes and recovery into new destinations. Measure peak memory and latency on representative devices. Review metadata limits, cancellation in provider copies and atomic publication.
-3. Integrate desktop OS lock events, improve mobile edit parity, progress and preview handling, and test background transitions. Design safe conversion resume, compaction and cleanup.
-4. Review the format, key lifecycle and recovery design independently before supporting sensitive data. Test restoration, signed releases and signed update verification before enabling any update service.
-5. Explore storage backends, conflict-safe sync, versioning, encrypted sharing and independent backups. Defer native mounts, disk work in isolated images, iOS and macOS.
+1. Verify signed installation, rotation, rollback behavior and full transfer matrix on physical Android, Windows and Linux machines. Verify device invalidation, storage revocation, provider failure, accessibility and native translations.
+2. Add provider generation conflict detection, quota checks, recovery and clearing orphaned encrypted records safely. Add vault-level rename and migration workflows with verified reopen before retirement. Improve large-list performance and full fault injection.
+3. Evaluate AndroidX biometric compatibility, supplementary verification and Windows Hello with a non-exportable authentication-bound key. Evaluate Linux TPM policies before enabling device unlock there. Add desktop OS suspend and lock notifications.
+4. Review mobile memory limits, decoder-specific downsampling and bounded HEIF via platform APIs. Plan authenticated ranges for PDF and streaming.
+5. Obtain independent cryptographic, dependency and licensing review before production use. Defer update activation, sync, mounting and Apple ports.

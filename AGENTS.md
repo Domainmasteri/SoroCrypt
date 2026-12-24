@@ -10,3 +10,9 @@ Read ROADMAP.md, SECURITY.md and FORMAT.md before changing the core. Current tar
 * Test scripts/test-bindings.sh on Linux, tests/cli_roundtrip.py after building the CLI and the ignored large_tree test separately. Keep the synthetic JVM and CLI checks distinct from GUI and phone acceptance. See ROADMAP.md and the local reports under artifacts/0.3.0-alpha.
 * The Android app applies apps/android/gradle/release-signing.gradle. Use SOROCRYPT_SIGNING_PROPERTIES only in trusted explicit android-release builds. Never print, create, copy or alter release signing material. Keep all mode free of release credentials.
 * Update ROADMAP.md and this handoff when scope or verification changes. Keep local commits focused. No release, license selection or force-push without owner direction.
+
+## Permanent portability requirements
+
+SoroCrypt is a cross-platform suite. Implement every format feature in the shared Rust core. Vaults and binary key files must travel unchanged across supported systems. Keep old readers and require compatibility tests before adopting a new format. Never remove originals during conversion. Extend all applicable active UIs together and put every new label in every supported catalog. Local device conveniences must preserve portability. Record build and test evidence per platform in [PLATFORM_SUPPORT](docs/PLATFORM_SUPPORT.md). A feature demonstrated on only one platform is not generally complete.
+
+The 0.3.0-alpha desktop and Android sources use the v2 credential routes and keep v1 support. CLI creation remains v1. Before touching authentication read CRYPTOGRAPHY.md and THREAT_MODEL.md. The Android registry stores locations and status for encrypted snapshots. Preserve the debug identity for updates. Check real Android and Windows behavior separately. See docs/TESTAUSOHJE.md for the transfer matrix. Never re-use a real user's secrets for tests.

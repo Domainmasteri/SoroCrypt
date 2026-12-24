@@ -52,3 +52,9 @@ npm run desktop
 Use absolute paths in the desktop app. Choose File for a single vault or Folder for a chunked vault. Enter a new path for export, even when using the save dialog. An unlocked session expires after five minutes without input. Locking invalidates the session and requests cooperative cancellation. A write already published stays committed. Use Ctrl+L to lock, Ctrl+A to select visible entries, Ctrl+F to search, F2 to rename and Delete to request removal. Previews are optional and memory-only.
 
 Read [architecture](ARCHITECTURE.md), [format](FORMAT.md), [cryptography](CRYPTOGRAPHY.md) and [threat model](THREAT_MODEL.md) before experimenting. Project licensing is pending the owner's selection. See [license options](CONTRIBUTING.md#license).
+
+## Alpha 3 field testing
+
+See [platform evidence](docs/PLATFORM_SUPPORT.md) and [transfer checklist](docs/TESTAUSOHJE.md). New graphical vaults use experimental SORO0002. Choose password, a random 32-byte key file, both together, or either independently. For OR, supply just one at login. Selecting the key button again clears the selection. Store key backups separately. For new credentials create a separate rotated copy and test it before retiring old copies. The CLI still creates v1 and can access password routes only.
+
+Search includes subfolders by default. Choose a narrower scope or the entire vault. Use Ctrl+C, Ctrl+X and Ctrl+V for internal copies and moves. Select previews per vault and double-click an image. Use arrows to navigate and the mouse wheel to zoom. Desktop previews and saved paths use local settings. Android writes external encrypted snapshots into new directories, leaving earlier versions in place.

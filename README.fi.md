@@ -48,3 +48,9 @@ npm start
 5. Jos sallit viimeisimpien holvien ja suosikkien tallennuksen, polut tallentuvat paikallisesti salaamattomina. Poista suostumus asetuksista tyhjentääksesi luettelot.
 
 [Android ja OnePlus vaiheittain](docs/TESTAUSOHJE.md) · [Androidin rakentaminen ja allekirjoitus](apps/android/README.md) · [Turvarajoitukset](SECURITY.md)
+
+## Version 0.3 kokeilu
+
+Käyttöliittymistä luodut uudet holvit käyttävät kokeellista SORO0002-muotoa. Vanha holvi pysyy vanhassa muodossa. Valitse salasana, 32 tavun satunnainen avaintiedosto, molemmat yhdessä tai jompikumpi. TAI-holviin annetaan vain yksi tunniste kerrallaan. Säilytä avain erillään ja varmuuskopioi se. Vaihda avaustapaa luomalla uusi holvi uusilla tunnisteilla. Avaa ja tarkista uusi kopio erikseen.
+
+Androidin ulkoiseen kansioon tallentaminen tekee uuden salatun version jokaisen muutoksen jälkeen. Se voi kuluttaa paljon levytilaa. Paikallinen työkopio säilyy puhelimessa. Tarkista [testausohje](docs/TESTAUSOHJE.md) ja [alustakohtainen tilanne](docs/PLATFORM_SUPPORT.md) ennen kokeilua.

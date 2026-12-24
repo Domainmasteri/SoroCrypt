@@ -29,3 +29,11 @@ Separate object reads, conditional creates, immutable uploads and conditional he
 Linux, Windows and macOS builds need platform tests including case folding, Unicode normalization, path length, replacement semantics, permissions and reparse points. FAT32 single files must fit below 4 GiB. Prefer chunked storage there. No filesystem size detection yet. File timestamps, ACLs, hard links and extended attributes are outside v1.
 
 The Android module uses crates/mobile with UniFFI. Sequential provider callbacks transfer individual blocks. Future descriptor-backed readers must test seekability and fall back to the local encrypted snapshot when replacement is unsafe. Platform key stores must protect optional unlock credentials. Separate FUSE and native BitLocker, LUKS2 and FileVault adapters from the vault format. Use disposable disk images only. Sharing should re-encrypt selected entries with an independent package key wrapped per recipient. Never distribute a vault master.
+
+## Permanent portability requirements
+
+SoroCrypt is a cross-platform suite. Implement every format feature in the shared Rust core. Vaults and binary key files must travel unchanged across supported systems. Keep old readers and require compatibility tests before adopting a new format. Never remove originals during conversion. Extend all applicable active UIs together and put every new label in every supported catalog. Local device conveniences must preserve portability. Record build and test evidence per platform in [PLATFORM_SUPPORT](docs/PLATFORM_SUPPORT.md). A feature demonstrated on only one platform is not generally complete.
+
+## Alpha 3 operations
+
+The manifest is the source for scoped client-side name search. Batch operations resolve top-level selections first, reserve destinations case-insensitively and publish a single validated index. Internal copies reread authenticated blocks into bounded buffers. The preview path authenticates a limited byte range in the session, then releases the session mutex before decoding. A separate single decoder slot and cancellation generation guard results. Future PDF and media readers should expose authenticated bounded ranges and explicit cancellation, with platform-specific rendering kept outside storage. HEIF requires independent decoder limits and metadata handling per OS and is currently disabled.

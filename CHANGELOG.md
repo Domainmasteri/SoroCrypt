@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0-alpha — local testing only
+
+* Added transactional multi-selection transfers, scoped recursive search and multi-block image viewing.
+* Added versioned Android exports, device-local registry controls and explicit vault deletion.
+* Added experimental SORO0002 with portable binary keys, four unlock methods and separate credential rotation copies.
+* Added an Android hardware-backed quick-unlock adapter for password-only vaults. Hardware verification remains pending.
+
 ## 0.2.0-alpha — unreleased
 
 * Added a Rust session with idle expiry, stale snapshot detection, cooperative cancellation, read-only mode and progress reporting.

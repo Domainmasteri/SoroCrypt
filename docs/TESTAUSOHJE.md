@@ -20,3 +20,32 @@ Käytä vain keinotekoista aineistoa. Älä säilytä tärkeitä tiedostoja täm
 4. Kokeile näytön lukitusta, sovelluksenvaihtajaa ja palaamista sovellukseen. Tarkista, etteivät nimet tai kuvat näy viimeksi käytetyissä sovelluksissa. Kokeile viiden minuutin lukitusta ilman kosketuksia.
 5. Muunna holvi toiseksi paikalliseksi kopioksi, lukitse, avaa uusi kopio ja vaihda sen salasana. Valitse Tallenna salattu kopio ja siirrä tuloksena saadun uuden hakemiston sisältö tietokoneelle. Muutokset eivät päivity alkuperäiseen ulkoiseen holviin automaattisesti.
 6. Avaa puhelimen kopio tietokoneessa ja tarkista eheys. Vie kaikki ja vertaa tiedostoja alkuperäisiin esimerkiksi komennolla `diff -r lähde palautettu`. Kirjaa Android- ja OxygenOS-versiot, käytetty tallennuspalvelu ja testin tulos. Älä liitä salasanoja tai oikeita tiedostoja raporttiin.
+
+## Päivitys ja OnePlus-testi 0.3
+
+1. Vie ensin vanhat testiholvit ulos ja tarkista niiden avaaminen. Asenna edellisen kanssa samalla avaimella allekirjoitettu APK päivityksenä. Jos puhelimessa on 0.2-debug, käytä 0.3-debugia. Älä poista sovellusta päivitysongelman ratkaisemiseksi. Asennuksen poistaminen hävittää sisäiset holvit.
+2. Avaa vanha SORO0001-holvi. Valitse kolmen pisteen valikosta holvin tiedot ja varmista muoto. Muunna tallennustapaa ja varmista, että formaattiversio säilyy.
+3. Luo uusi holvi ja valitse ulkoinen testikansio. Lisää pluspainikkeella kansioita ja kuvia. Tarkista, että uusi salattu versio ilmestyy valittuun kansioon. Avaa viimeisin versio erikseen. Irrota vain erillinen testimuisti käytöstä tallennusten välissä, tee uusi muutos, tarkista virhe ja avaa paikalliskopio uudelleen. Valitse kohde uudestaan ja tarkista uusi versio. Testaa myös tallennusluvan poistuminen. Älä käytä sukupolvea, jossa on INCOMPLETE-merkintä.
+4. Paina pitkään tiedostoa ja valitse lisäksi kansio. Siirrä uuteen alikansioon. Kopioi samat kohteet ja testaa nimiristiriidan kaikki valinnat. Yritä siirtää kansio itsensä alle. Hae ääkkösillä kaikilla kolmella hakualueella. Tarkista osumien valinta, vienti ja sisältävän kansion avaaminen.
+5. Ota esikatselut käyttöön valikosta. Testaa ruudukko ja lista, suuri JPEG, PNG, WebP ja teksti. Avaa kuva, zoomaa kahdella sormella ja pyyhkäise peruskoossa. Vaihda nopeasti kansiota, lukitse holvi ja varmista, ettei vanhoja kuvia jää näkyviin. Tarkista kierto, suuri tekstikoko, TalkBack ja molemmat teemat.
+6. Ota pelkän salasanan holvissa käyttöön biometrinen avaus, jos laite tarjoaa sitä. Syötä salasana uudelleen ja hyväksy järjestelmän pyyntö. Testaa peruutus ja avaus. Vaihda salasana, tarkista vanhan pika-avauksen poistuminen ja avaa uudella salasanalla. Testaa tavallinen avaaminen myös toisella laitteella. Avaintiedostoholveissa pika-avausta ei tarjota.
+7. Poista testiholvi luettelosta ja palauta se paikallisten holvien kautta. Kokeile pysyvää poistoa vain hävitettävällä kopiolla. Tarkista ensin väärä vahvistusnimi. Käytä oikeaa nimeä vasta, kun olet varmistanut kohteen. Ulkoiset versiot säilyvät.
+
+## Windows–Android–Linux-siirtomatriisi
+
+Windowsissa avaa Visual Studion x64 Developer PowerShell projektin juuressa. Tarvitset C++-työkalut, Windows SDK:n, WebView2:n, vakaan MSVC-Rustin, Node.js:n, npm:n ja Python 3:n. Suorita `./scripts/build-windows.ps1`. Tarkista tiedostot hakemistossa `artifacts/0.3.0-alpha`. Tarkistussumman saat komennolla `Get-FileHash .\SoroCrypt.exe -Algorithm SHA256`.
+
+Tee kaikki kahdeksan yhdistelmää molempiin suuntiin. Tee vertailu myös Linuxilla. Kirjaa lähde, kohde, sovelluksen versio, muoto, avaustapa ja tulos jokaiselle kokeelle.
+
+| Avaustapa | Yksi tiedosto | Lohkokansio |
+|---|---|---|
+| Salasana | ☐ | ☐ |
+| Pelkkä avaintiedosto | ☐ | ☐ |
+| Salasana JA avaintiedosto | ☐ | ☐ |
+| Salasana TAI avaintiedosto | ☐ | ☐ |
+
+1. Luo ensin Windowsissa ja toisella kierroksella Androidissa. Käytä Unicode-testisalasanaa ja generoi tarvittaessa uusi .sorokey erilliseen paikkaan. Käytä aina synteettistä aineistoa. Tuo myös tyhjät kansiot ja usean lohkon tiedosto.
+2. Siirrä salattu tiedosto tai koko lohkokansio ja erillistä reittiä avain. Nimeä avain uudelleen. Androidissa valitse lohkokansion juuri, jossa index sijaitsee. Valitse tuotu paikalliskopio.
+3. Tarkista oikeat ja väärät tunnisteet. JA vaatii molemmat. TAI avataan ensin pelkällä salasanalla ja uudelleen pelkällä avaimella. Kokeile väärää avainta ilman salasanaa. Tarkista eheys.
+4. Tee uusi holvi uusilla tunnisteilla kohdelaitteessa. Vaihda avain tai poista se valitsemalla salasana. Vaihda myös tallennustapaa, siirrä tulos takaisin ja avaa uusilla tunnisteilla. Alkuperäisen tulee aueta vanhoilla tunnisteilla. Tarkista myös vanhan SORO0001-holvin siirtyminen.
+5. Vie aineisto tyhjään kansioon. Vertaa kaikkia suhteellisia polkuja, tyhjiä kansioita ja tavusisältöjä. Linuxissa käytä `diff -r` ja Windowsissa esimerkiksi `Get-FileHash` jokaiselle tiedostoparille. Tee sama testikierros toisin päin.
