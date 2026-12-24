@@ -91,3 +91,11 @@ progress, input[type=checkbox], meter{accent-color:var(--accent)}
 #media img{display:block;width:100%;height:100%;object-fit:contain}
 li button, #saved button{overflow-wrap:anywhere;min-width:0}
 #fields select{max-width:100%}
+#document{width:96vw;height:95vh;max-width:96vw;max-height:95vh}
+#document[open]{display:flex;flex-direction:column;gap:8px}
+#document .bar{margin:0}
+#docTitle{font-size:1.05rem}
+#editor{flex:1;resize:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:1rem;font:1rem/1.6 monospace}
+#paper:not(:empty){overflow:auto;flex:1;background:var(--bg)}
+#paper canvas{display:block;margin:auto}
+#docMessage:empty{display:none}

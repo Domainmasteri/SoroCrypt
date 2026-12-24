@@ -1,6 +1,7 @@
+import {documentKind,lineEndings,PdfView} from "./documents.js";
 import {matches} from "./search.js";
 type Item = { path:string; size:number; directory:boolean };
-type Reply = { vaultId:string;format:string;method:string; session:string; items:Item[]; size:number; count:number; chunked:boolean;
+type Reply = { revision:string; pdf:string; location:string; vaultId:string;format:string;method:string; session:string; items:Item[]; size:number; count:number; chunked:boolean;
   readonly:boolean; error?:string; text?:string; png?:string; done:number; total:number };
 type Params = Record<string,unknown>;
 declare global {
@@ -31,7 +32,7 @@ const selected=new Set<string>();
 const cache=new Map<string,Reply>();
 let clip:{op:string,paths:string[]}|null=null,anchor="",vaultPath="";
 const viewer=get("viewer") as HTMLDialogElement;
-const writes=["duplicate","destroy","files","tree","mkdir","move","rename","delete","change-password"];
+const writes=["rename-vault","relocate","duplicate","destroy","files","tree","mkdir","move","rename","delete","change-password"];
 function status(key="",error=false){
   text("status",key?t(key):"");
   get("status").classList.toggle("error",error);
@@ -59,7 +60,7 @@ function clearPasswords(){
   (get("strength") as HTMLMeterElement).value=0;
 }
 function lock(){
-  clip=null;anchor=vaultPath="";viewer.close();resetMedia();observer.disconnect();pendingThumbs.clear();
+  closeDoc();clip=null;anchor=vaultPath="";viewer.close();resetMedia();observer.disconnect();pendingThumbs.clear();
   epoch++;revision++;state=null;busy=false;cache.clear();selected.clear();visible=[];
   history=[""];position=0;folder="";query.value="";
   dialog.close();get("fields").replaceChildren();
@@ -201,11 +202,11 @@ function step(n:number){
 get("next").onclick=()=>step(1);get("prev").onclick=()=>step(-1);
 viewer.onkeydown=e=>{if(e.key==="ArrowLeft")step(-1);if(e.key==="ArrowRight")step(1)};
 async function previews(){
-  if(previewsRunning||busy||viewer.open||!input("previews").checked||!state)return;
+  if(previewsRunning||busy||docWindow.open||viewer.open||!input("previews").checked||!state)return;
   previewsRunning=true;
   const rev=revision;
   try{
-    while(pendingThumbs.size&&!busy&&!viewer.open&&rev===revision){
+    while(pendingThumbs.size&&!busy&&!docWindow.open&&!viewer.open&&rev===revision){
       const el=pendingThumbs.values().next().value!;
       pendingThumbs.delete(el);
       if(!el.isConnected||el.querySelector("img,pre"))continue;
@@ -260,13 +261,15 @@ function render(){
       anchor=item.path;
       if(e.ctrlKey||e.metaKey||!item.directory)box.click();else go(item.path);
     };
-    b.ondblclick=()=>{if(!item.directory)void show(item.path)};
+    b.ondblclick=()=>{if(!item.directory)void (documentKind(item.path)?openDoc(item.path):show(item.path))};
     if(needle)li.append(button(t("containing"),()=>go(parent(item.path))));
     size.textContent=item.directory?t("folder"):bytes(item.size);
     li.append(box,icon(item),b,size);
     if(input("previews").checked&&(grid||input("listThumb").checked)&&!item.directory&&/\.(jpe?g|png|webp|txt|md|log|csv)$/i.test(item.path))li.dataset.preview=item.path;
     if(li.dataset.preview)observer.observe(li);
-    if(!item.directory&&input("previews").checked)li.append(button(t("previews"),()=>void show(item.path)));
+    const kind=documentKind(item.path);
+    if(!item.directory&&kind)li.append(button(t(kind==="editText"&&state.readonly?"readText":kind),()=>void openDoc(item.path)));
+    else if(!item.directory&&input("previews").checked)li.append(button(t("previews"),()=>void show(item.path)));
     li.oncontextmenu=e=>{
       e.preventDefault();if(busy)return;
       if(!box.checked){selected.clear();selected.add(item.path);render();}
@@ -308,10 +311,23 @@ async function run(op:string,args:Params={}){
       lock();status(result.error??"done",!!result.error);return;
     }
     if(result.error){
-      if(["locked","changed"].includes(result.error))lock();
+      if(result.error==="locked"||(result.error==="changed"&&op!=="save-text"))lock();
+      if(op==="save-text")text("docMessage",t(result.error==="limit"?"docLimit":result.error));
       status(result.error,true);return;
     }
     state=result;
+    if(op==="save-text")closeDoc();
+    if(op==="rename-vault"||op==="relocate"){
+      const old=vaultPath;
+      vaultPath=result.location;
+      text("vaultName",base(vaultPath));
+      if(input("remember").checked){
+        for(const key of ["favorites","recent"]){
+          const paths=savedList(key).map(p=>p===old?vaultPath:p);
+          localStorage.setItem(key,JSON.stringify([...new Set(paths)]));
+        }
+      }
+    }
     if(op==="open"||op==="create"){
       const path=vaultPath=String(args.path);
       input("previews").checked=localStorage.getItem("preview."+result.vaultId)==="1";
@@ -344,7 +360,15 @@ async function action(op:string){
   const version=epoch;
   if(!state||busy)return;
   const paths=[...selected],src=paths[0];
-  if(op==="destroy"){
+  if(op==="rename-vault"){
+    const name=field("title");name.value=base(vaultPath);
+    if(await ask(op,[name],vaultPath))await run(op,{name:name.value,confirm:true});
+  }else if(op==="relocate"){
+    const [where]=await choose("folder");
+    if(!where||version!==epoch)return;
+    const other=join(where,base(vaultPath));
+    if(await ask(op,[],other+" · "+t("retain")))await run(op,{other,confirm:true});
+  }else if(op==="destroy"){
     const confirm=field("title");
     if(await ask(op,[confirm],vaultPath+" · "+bytes(state.size)+" · "+t("loss"))&&confirm.value===base(vaultPath))
       await run(op,{name:confirm.value,confirm:true});
@@ -397,6 +421,74 @@ async function action(op:string){
     if(next.value!==repeat.value||[...next.value].length<12)return status("mismatch",true);
     const args={next:next.value};next.value=repeat.value="";await run(op,args);
   }else await run(op);
+}
+const docWindow=get("document") as HTMLDialogElement;
+const editor=get("editor") as HTMLTextAreaElement;
+let book:PdfView|undefined,docVersion=0,docPath="",stamp="",original="";
+function closeDoc(){
+  docVersion++;
+  if(docWindow.open)docWindow.close();
+  book?.close();book=undefined;
+  editor.value=original=docPath=stamp="";
+  text("docTitle","");text("docMessage","");
+  get("pdfBar").hidden=editor.hidden=get("saveDoc").hidden=true;
+}
+function dirty(){return !!stamp&&editor.value!==original.replace(/\r\n?/g,"\n")}
+async function leaveDoc(){
+  if(!busy&&(!dirty()||await ask("discard"))){closeDoc();void previews()}
+}
+docWindow.oncancel=e=>{e.preventDefault();void leaveDoc()};
+get("leaveDoc").onclick=()=>void leaveDoc();
+editor.oninput=()=>{input("saveDoc").disabled=!dirty();text("docMessage",dirty()?t("draft"):"")};
+get("saveDoc").onclick=async()=>{
+  if(!dirty()||busy||state?.readonly)return;
+  const version=docVersion;
+  editor.readOnly=true;
+  text("docMessage",t("busy"));
+  await run("save-text",{other:docPath,text:lineEndings(original,editor.value),revision:stamp});
+  if(version===docVersion)editor.readOnly=false;
+};
+async function turn(delta:number){
+  const version=docVersion;
+  try{await book?.draw(delta,Number(input("zoomPDF").value))}
+  catch{if(docVersion===version)text("docMessage",t("pdfError"))}
+}
+get("prevPage").onclick=()=>void turn(-1);
+get("nextPage").onclick=()=>void turn(1);
+input("zoomPDF").onchange=()=>void turn(0);
+docWindow.onkeydown=e=>{
+  if(book&&["ArrowLeft","ArrowRight"].includes(e.key))void turn(e.key==="ArrowLeft"?-1:1);
+  if((e.ctrlKey||e.metaKey)&&e.key==="s"){e.preventDefault();get("saveDoc").click()}
+};
+async function openDoc(path:string){
+  if(!state||busy||docWindow.open)return;
+  closeDoc();
+  const version=docVersion;
+  const pdf=documentKind(path)==="readPDF";
+  docPath=path;text("docTitle",path);text("docMessage",t("busy"));docWindow.showModal();
+  try{
+    if(previewsRunning)await call("cancel-preview");
+    while(previewsRunning&&version===docVersion)await new Promise(r=>setTimeout(r,25));
+    if(version!==docVersion)return;
+    const result=await call(pdf?"read-pdf":"read-text",{other:path});
+    if(version!==docVersion)return;
+    if(result.error){text("docMessage",t(result.error==="limit"?"docLimit":result.error));return}
+    text("docMessage","");
+    if(pdf){
+      input("zoomPDF").value="100";
+      book=new PdfView(get("paper"),(n,total)=>{
+        get("pdfBar").hidden=false;
+        text("pageNumber",n+" / "+total);
+        input("prevPage").disabled=n===1;input("nextPage").disabled=n===total;
+      });
+      await book.open(result.pdf);
+    }else{
+      stamp=result.revision;original=result.text??"";
+      editor.value=original;editor.hidden=false;editor.readOnly=state.readonly;
+      get("saveDoc").hidden=state.readonly;input("saveDoc").disabled=true;
+      editor.focus();
+    }
+  }catch{if(version===docVersion)text("docMessage",t(pdf?"pdfError":"textError"))}
 }
 get("login").onsubmit=e=>{
   e.preventDefault();
@@ -468,7 +560,7 @@ document.addEventListener("keydown",e=>{
   if(!state)return;
   const mod=e.ctrlKey||e.metaKey;
   if(mod&&e.key.toLowerCase()==="l"){e.preventDefault();lock();return;}
-  if(dialog.open||viewer.open||busy)return;
+  if(dialog.open||viewer.open||docWindow.open||busy)return;
   if(e.target instanceof HTMLInputElement&&e.target.type!=="checkbox")return;
   if(mod&&!state.readonly&&["c","x","v"].includes(e.key)){
     e.preventDefault();

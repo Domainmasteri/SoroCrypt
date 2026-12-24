@@ -13,7 +13,7 @@
     <circle cx="18" cy="18" r="17" fill="#103a42"/>
     <circle cx="18" cy="18" r="10" stroke="#81eed6" fill="none" stroke-width="2"/>
     <path d="M18 18v6" stroke="#81eed6" stroke-width="3"/><circle cx="18" cy="17" r="3" fill="#81eed6"/>
-  </svg>SoroCrypt <small>0.3.0-alpha</small></strong>
+  </svg>SoroCrypt <small>0.3.1-alpha</small></strong>
   <label><span data-t="language"></span><select id="language"></select></label>
   <label><span data-t="theme"></span><select id="theme">
     <option value="auto" data-t="auto"></option><option value="light" data-t="light"></option>
@@ -36,7 +36,7 @@
     <button class="primary" data-t="lock" id="lock"></button>
     <p id="info"></p>
     <nav id="tree"></nav>
-    <button data-op="verify"></button><button data-op="convert"></button>
+    <button data-op="rename-vault"></button><button data-op="relocate"></button><button data-op="verify"></button><button data-op="convert"></button>
     <button data-op="change-password"></button><button data-op="rekey"></button>
     <button data-op="copy"></button><button data-op="destroy"></button>
   </div>
@@ -100,4 +100,16 @@
   <button value="no" formnovalidate data-t="cancel"></button></div>
 </form></dialog>
 <dialog id="viewer"><div class="bar"><button id="prev" data-t="back"></button><button id="next" data-t="forward"></button><button id="dismiss" data-t="close"></button></div><h2 id="caption"></h2><div id="media"></div></dialog>
+<dialog id="document">
+  <div class="bar"><button id="leaveDoc" data-t="close"></button><strong id="docTitle"></strong>
+    <button id="saveDoc" data-t="save" class="primary" hidden></button></div>
+  <div class="bar" id="pdfBar" hidden>
+    <button id="prevPage" data-t="back"></button><span data-t="page"></span><span id="pageNumber"></span>
+    <button id="nextPage" data-t="forward"></button>
+    <label><span data-t="zoom"></span><input id="zoomPDF" type="range" min="70" max="300" step="10" value="100"></label>
+  </div>
+  <p role="status" id="docMessage"></p>
+  <textarea id="editor" autocomplete="off" spellcheck="false" aria-labelledby="docTitle" hidden></textarea>
+  <div id="paper"></div>
+</dialog>
 </body></html>

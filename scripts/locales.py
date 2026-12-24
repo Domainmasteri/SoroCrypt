@@ -50,3 +50,5 @@ if __name__ == "__main__":
         for name in ("index.html", "style.css"):
             (dist / name).write_bytes((app / "src" / name).read_bytes())
         (dist / "locales.json").write_text(json.dumps(catalogs), encoding="utf-8")
+        from pdf_assets import bundle
+        bundle(dist / "pdfjs")

@@ -66,6 +66,7 @@ case "$mode" in
     cargo clippy --workspace --release --locked --all-targets
     (cd apps/desktop; desktop_deps; npm run build; cd src-tauri; cargo clippy --release --locked --all-targets)
     node --experimental-default-type=module tests/search.mjs
+    node --experimental-default-type=module tests/pdf.mjs
     for project in . apps/desktop/src-tauri; do
       (cd "$project"; cargo audit; cargo deny check advisories bans sources)
     done

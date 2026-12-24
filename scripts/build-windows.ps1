@@ -21,6 +21,9 @@ $version = (Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).versi
 $dest = New-Item -ItemType Directory -Force "artifacts/$version"
 Copy-Item docs/TESTAUSOHJE.md $dest
 $config = $null
+if (-not (Test-Path '.cache/pdfjs-dist-6.5.438.tgz')) {
+    Invoke-Checked python @('scripts/pdf_assets.py','--fetch')
+}
 Push-Location apps/desktop
 try {
     Invoke-Checked npm.cmd @('ci')
