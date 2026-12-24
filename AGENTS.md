@@ -1,6 +1,6 @@
 # SoroCrypt maintenance
 
-Read ROADMAP.md, SECURITY.md and FORMAT.md before changing the core. Current target is 0.3.0-alpha. Start by checking status and preserving local changes. Keep source and technical docs in English. Report to the project owner in Finnish.
+Read ROADMAP.md, SECURITY.md and FORMAT.md before changing the core. Current test build is 0.3.0-alpha. The next unstarted milestone is 0.4.0-alpha. Start by checking status and preserving local changes. Keep source and technical docs in English. Report to the project owner in Finnish.
 
 * Keep builds on the server. Use scripts/install-server.sh --check and scripts/build-server.sh. Do not re-enable GitHub Actions without owner approval.
 * Use only synthetic fixtures. No production services, real disks, real secrets, password arguments, telemetry or plaintext vault staging.
@@ -9,7 +9,7 @@ Read ROADMAP.md, SECURITY.md and FORMAT.md before changing the core. Current tar
 * Both Cargo roots have committed lockfiles. The server uses project-local caches. Run scripts/fetch-server.sh in a network-enabled shell before offline work. Gradle also needs local sockets. Use the build lock and keep heavy checks sequential on this shared host.
 * Test scripts/test-bindings.sh on Linux, tests/cli_roundtrip.py after building the CLI and the ignored large_tree test separately. Keep the synthetic JVM and CLI checks distinct from GUI and phone acceptance. See ROADMAP.md and the local reports under artifacts/0.3.0-alpha.
 * The Android app applies apps/android/gradle/release-signing.gradle. Use SOROCRYPT_SIGNING_PROPERTIES only in trusted explicit android-release builds. Never print, create, copy or alter release signing material. Keep all mode free of release credentials.
-* Update ROADMAP.md and this handoff when scope or verification changes. Keep local commits focused. No release, license selection or force-push without owner direction.
+* Update ROADMAP.md and this handoff when scope or verification changes. Keep the owner’s Finnish checklist at ../SoroCrypt-kehitys/SoroCrypt-roadmap.md aligned when available. Keep local commits focused. No release, license selection or force-push without owner direction.
 
 ## Permanent portability requirements
 
