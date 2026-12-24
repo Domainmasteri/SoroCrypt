@@ -13,3 +13,7 @@ SORO0002 is experimental and unaudited. OR is as strong as its weaker route. A d
 Android quick unlock is opt-in on API 30+ and requires strong biometrics and hardware-enforced authentication for the Keystore key. It is an alternate password-only unlock path on that device. A normal password remains sufficient. Managed memory can retain temporary copies. Re-enrollment or key invalidation may require normal login and disabling the old device entry. Reset local unlock after restoring any older snapshot.
 
 External folder writes publish new generations. An external edit is never merged. Do not assume the latest local copy is the newest across devices. A read-back compares the selected provider's bytes at that point only. Removal deletes the authenticated index and referenced records, leaves unrelated or obsolete objects and cannot guarantee erasure. Restrict destructive tests to disposable snapshots.
+
+## Document handling
+
+The viewer and editor pass authenticated plaintext through memory without staging a plaintext export. Trust the OS, keyboard, clipboard, WebView and document decoders. Memory limits on input do not bound all rendering costs. Use trusted synthetic PDFs while decoder isolation and resource use await review. Locking drops drafts and closes views. Runtime buffers, swap and clipboard history can retain content. Saving checks the session revision. External generation checks cover only the last recorded Android copy and cannot detect all concurrent or rollback scenarios.

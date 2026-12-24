@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1-alpha — local testing only
+
+* Added offline PDF reading and revision-checked text editing on desktop and Android in all five languages.
+* Added vault rename, verified location changes and Android checks for changes to the last external copy.
+* Started the 0.4 storage interface with local and fault-injection tests.
+
 ## 0.3.0-alpha — local testing only
 
 * Added transactional multi-selection transfers, scoped recursive search and multi-block image viewing.

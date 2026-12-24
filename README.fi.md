@@ -1,8 +1,12 @@
 # SoroCrypt
 
-**Kehitysversio 0.3.0-alpha.** Ohjelmistoa ei ole auditoitu. Käytä vain keinotekoista testiaineistoa. Pidä alkuperäiset tallessa.
+**Kehitysversio 0.3.1-alpha.** Ohjelmistoa ei ole auditoitu. Käytä vain keinotekoista testiaineistoa. Pidä alkuperäiset tallessa.
 
 SoroCrypt käsittelee tiedostot paikallisesti. Sovellus ei tarvitse tiliä, palvelinta tai verkkoyhteyttä käytön aikana. Kielet ovat saksa, suomi, espanja, ruotsi ja englanti. [Käännöksiin ja kehitykseen osallistuminen](CONTRIBUTING.md).
+
+## PDF-lukija ja tekstieditori
+
+Napauta tiedostoa Androidissa tai kaksoisnapsauta sitä työpöydällä. PDF-lukijan kokoraja on 16 MiB. Voit muokata UTF-8-muotoisia TXT-, MD-, LOG- ja CSV-tiedostoja (enintään 1 MiB) ja tallentaa ne suoraan holviin. Tallenna ennen lukitusta, sillä lukitus hävittää luonnoksen. [Katso testausohje](docs/TESTAUSOHJE.md).
 
 ## Rakentaminen Ubuntu 24.04 -palvelimella
 
@@ -17,7 +21,7 @@ bash scripts/build-server.sh desktop
 bash scripts/build-server.sh android-debug
 ```
 
-Rakennusskriptit lataavat ympäristön itse. Valmiit paketit ja tarkistussummat kerätään hakemistoon `artifacts/0.3.0-alpha/`. Komento `all` ohittaa release-allekirjoituksen. Windowsissa käytä `scripts/build-windows.ps1`-skriptiä Visual Studion x64-kehitysympäristössä. Palvelinajot eivät sisällä kaikkia aiempia alusta- ja turvallisuustarkistuksia.
+Rakennusskriptit lataavat ympäristön itse. Valmiit paketit ja tarkistussummat kerätään hakemistoon `artifacts/0.3.1-alpha/`. Komento `all` ohittaa release-allekirjoituksen. Windowsissa käytä `scripts/build-windows.ps1`-skriptiä Visual Studion x64-kehitysympäristössä. Palvelinajot eivät sisällä kaikkia aiempia alusta- ja turvallisuustarkistuksia.
 
 ## Kokeile komentorivillä
 

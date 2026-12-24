@@ -1,4 +1,4 @@
-# SoroCrypt 0.3.0-alpha – testausohje
+# SoroCrypt 0.3.1-alpha – testausohje
 
 Käytä vain keinotekoista aineistoa. Älä säilytä tärkeitä tiedostoja tämän version varassa. Säilytä aina alkuperäiset. Testaa vain itse luotettavasta lähdekoodista rakennettuja paketteja.
 
@@ -21,9 +21,9 @@ Käytä vain keinotekoista aineistoa. Älä säilytä tärkeitä tiedostoja täm
 5. Muunna holvi toiseksi paikalliseksi kopioksi, lukitse, avaa uusi kopio ja vaihda sen salasana. Valitse Tallenna salattu kopio ja siirrä tuloksena saadun uuden hakemiston sisältö tietokoneelle. Muutokset eivät päivity alkuperäiseen ulkoiseen holviin automaattisesti.
 6. Avaa puhelimen kopio tietokoneessa ja tarkista eheys. Vie kaikki ja vertaa tiedostoja alkuperäisiin esimerkiksi komennolla `diff -r lähde palautettu`. Kirjaa Android- ja OxygenOS-versiot, käytetty tallennuspalvelu ja testin tulos. Älä liitä salasanoja tai oikeita tiedostoja raporttiin.
 
-## Päivitys ja OnePlus-testi 0.3
+## Päivitys ja OnePlus-testi 0.3.1
 
-1. Vie ensin vanhat testiholvit ulos ja tarkista niiden avaaminen. Asenna edellisen kanssa samalla avaimella allekirjoitettu APK päivityksenä. Jos puhelimessa on 0.2-debug, käytä 0.3-debugia. Älä poista sovellusta päivitysongelman ratkaisemiseksi. Asennuksen poistaminen hävittää sisäiset holvit.
+1. Vie ensin vanhat testiholvit ulos ja tarkista niiden avaaminen. Asenna edellisen kanssa samalla avaimella allekirjoitettu APK päivityksenä. Jos puhelimessa on 0.2- tai 0.3.0-debug, käytä 0.3.1-debugia. Älä poista sovellusta päivitysongelman ratkaisemiseksi. Asennuksen poistaminen hävittää sisäiset holvit.
 2. Avaa vanha SORO0001-holvi. Valitse kolmen pisteen valikosta holvin tiedot ja varmista muoto. Muunna tallennustapaa ja varmista, että formaattiversio säilyy.
 3. Luo uusi holvi ja valitse ulkoinen testikansio. Lisää pluspainikkeella kansioita ja kuvia. Tarkista, että uusi salattu versio ilmestyy valittuun kansioon. Avaa viimeisin versio erikseen. Irrota vain erillinen testimuisti käytöstä tallennusten välissä, tee uusi muutos, tarkista virhe ja avaa paikalliskopio uudelleen. Valitse kohde uudestaan ja tarkista uusi versio. Testaa myös tallennusluvan poistuminen. Älä käytä sukupolvea, jossa on INCOMPLETE-merkintä.
 4. Paina pitkään tiedostoa ja valitse lisäksi kansio. Siirrä uuteen alikansioon. Kopioi samat kohteet ja testaa nimiristiriidan kaikki valinnat. Yritä siirtää kansio itsensä alle. Hae ääkkösillä kaikilla kolmella hakualueella. Tarkista osumien valinta, vienti ja sisältävän kansion avaaminen.
@@ -31,9 +31,18 @@ Käytä vain keinotekoista aineistoa. Älä säilytä tärkeitä tiedostoja täm
 6. Ota pelkän salasanan holvissa käyttöön biometrinen avaus, jos laite tarjoaa sitä. Syötä salasana uudelleen ja hyväksy järjestelmän pyyntö. Testaa peruutus ja avaus. Vaihda salasana, tarkista vanhan pika-avauksen poistuminen ja avaa uudella salasanalla. Testaa tavallinen avaaminen myös toisella laitteella. Avaintiedostoholveissa pika-avausta ei tarjota.
 7. Poista testiholvi luettelosta ja palauta se paikallisten holvien kautta. Kokeile pysyvää poistoa vain hävitettävällä kopiolla. Tarkista ensin väärä vahvistusnimi. Käytä oikeaa nimeä vasta, kun olet varmistanut kohteen. Ulkoiset versiot säilyvät.
 
+## Lukija, editori ja holvin sijainti 0.3.1
+
+1. Kokeile kumpaakin holvimuotoa Androidissa ja työpöydällä ilman verkkoyhteyttä. Tuo itse luotu kaksisivuinen PDF ja UTF-8-muotoiset TXT-, MD-, LOG- ja CSV-tiedostot. Poista pienoiskuvat käytöstä.
+2. Napauta PDF:ää Androidissa tai valitse työpöydällä Lue PDF. Vaihda sivua, suurenna ja lukitse. Tarkista, että sisältö poistuu näkyvistä. Kokeile myös viallista testitiedostoa ja yli 16 MiB:n tiedostoa.
+3. Avaa teksti, kirjoita ääkkösiä ja emoji. Paina Tallenna tai työpöydällä Ctrl+S. Lukitse, avaa uudelleen ja vertaa vietyä tiedostoa odotettuun tulokseen. Jos rivinvaihdot vaihtelevat, muokkaus voi yhtenäistää ne ensimmäisen mukaan. Tarkista myös tyhjä teksti, virheellinen UTF-8, yli 1 MiB:n tiedosto ja vain luku -tila.
+4. Muokkaa uudelleen ja peru sulkeminen. Tarkista, että luonnos säilyy. Lukitse tallentamatta ja varmista, että viimeksi tallennettu sisältö säilyi ja luonnos hävisi.
+5. Valitse Nimeä holvi uudelleen. Tarkista nimiristiriita ja avaus uudella nimellä. Valitse Vaihda holvin sijaintia. Tarkista uuden ja alkuperäisen kopion eheys erikseen. Androidissa vaihdetaan ulkoisten kopioiden kohdekansiota ja työskentely jatkuu paikallisesti.
+6. Androidissa muuta erikseen viimeisimmän ulkoisen testikopion tavuja. Tallenna uusi paikallinen muutos. Tarkista ristiriitailmoitus, paikallinen sisältö ja ulkoisen kopion säilyminen. Valitse uusi kohdekansio ja testaa palautus.
+
 ## Windows–Android–Linux-siirtomatriisi
 
-Windowsissa avaa Visual Studion x64 Developer PowerShell projektin juuressa. Tarvitset C++-työkalut, Windows SDK:n, WebView2:n, vakaan MSVC-Rustin, Node.js:n, npm:n ja Python 3:n. Suorita `./scripts/build-windows.ps1`. Tarkista tiedostot hakemistossa `artifacts/0.3.0-alpha`. Tarkistussumman saat komennolla `Get-FileHash .\SoroCrypt.exe -Algorithm SHA256`.
+Windowsissa avaa Visual Studion x64 Developer PowerShell projektin juuressa. Tarvitset C++-työkalut, Windows SDK:n, WebView2:n, vakaan MSVC-Rustin, Node.js:n, npm:n ja Python 3:n. Suorita `./scripts/build-windows.ps1`. Tarkista tiedostot hakemistossa `artifacts/0.3.1-alpha`. Tarkistussumman saat komennolla `Get-FileHash .\SoroCrypt.exe -Algorithm SHA256`.
 
 Tee kaikki kahdeksan yhdistelmää molempiin suuntiin. Tee vertailu myös Linuxilla. Kirjaa lähde, kohde, sovelluksen versio, muoto, avaustapa ja tulos jokaiselle kokeelle.
 

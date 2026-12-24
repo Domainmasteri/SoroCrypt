@@ -1,4 +1,4 @@
-# Platform support · 0.3.0-alpha
+# Platform support · 0.3.1-alpha
 
 Evidence is cumulative within a cell. P planned, S implemented in source, B built, A automated host checks, D exercised on the named device or OS, U untested there. Host Rust and JVM tests do not count as mobile or Windows evidence. D on Linux refers to the CLI or tests, never a graphical walkthrough. The OnePlus report refers to 0.2.
 
@@ -10,12 +10,14 @@ Evidence is cumulative within a cell. P planned, S implemented in source, B buil
 | Search and previews | S B U | S U | S B A | P | P |
 | Vault list and user settings | S B U | S U | S U | P | P |
 | Local vault removal | S B U | S U | S B A | P | P |
+| Vault rename and location changes | S B U | S U | S B A | P | P |
+| PDF reading and text editing | S B U | S U | S B A | P | P |
 | SAF generation copies | S B U | — | — | — | — |
 | Hardware-bound quick unlock | S B U | P | P | P | P |
 | Supplementary biometrics | P | P | P | P | P |
 | Physical cross-device transfer | U | U | U | P | P |
 
-Android B denotes the compiled Compose sources and arm64-v8a library. Linux A covers Rust tests and a JavaScript search test. Check artifacts/0.3.0-alpha/BUILD-REPORT.md for installer evidence. No successful installation or graphical acceptance is implied. Android uses framework BiometricPrompt on API 30+ and requires hardware-backed strong biometric enforcement. No Linux keyring fallback. A TPM policy with user presence and invalidation still requires review. Windows Hello, Keychain and Secure Enclave integrations remain planned.
+Android B denotes the compiled Compose sources and arm64-v8a library. Linux A covers Rust tests and JavaScript search, line-ending and PDF parsing tests. The synthetic PDF test checks two pages without exercising a graphical renderer. Check artifacts/0.3.1-alpha/BUILD-REPORT.md for installer evidence. No successful installation or graphical acceptance is implied. Android uses framework BiometricPrompt on API 30+ and requires hardware-backed strong biometric enforcement. No Linux keyring fallback. A TPM policy with user presence and invalidation still requires review. Windows Hello, Keychain and Secure Enclave integrations remain planned.
 
 ## Platform integration review
 
