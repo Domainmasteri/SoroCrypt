@@ -121,5 +121,21 @@
   "detailsVault": "Valvinformation",
   "bio": "Biometrisk upplåsning på enheten",
   "disableBio": "Stäng av biometrisk upplåsning",
-  "bioError": "Använd vanlig upplåsning. Kontrollera enhetens biometri."
+  "bioError": "Använd vanlig upplåsning. Kontrollera enhetens biometri.",
+  "rename-vault": "Byt namn på valv",
+  "relocate": "Byt plats för valvet",
+  "retain": "Byt efter kontroll. Originalet sparas.",
+  "editText": "Redigera text",
+  "readText": "Läs text",
+  "save": "Spara",
+  "discard": "Kasta osparade ändringar?",
+  "readPDF": "Läs PDF",
+  "pdfError": "Kan inte visa PDF. Kontrollera format och skydd.",
+  "textError": "Endast UTF-8-text utan nolltecken stöds.",
+  "staleText": "Valvet har ändrats. Öppna dokumentet igen.",
+  "conflict": "Extern version ändrad. Lokal kopia sparad. Välj plats.",
+  "docLimit": "Högst 16 MiB för PDF och 1 MiB för text",
+  "page": "Sida",
+  "zoom": "Zoom",
+  "draft": "Osparade ändringar förloras vid låsning."
 }

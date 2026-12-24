@@ -13,6 +13,8 @@ import java.util.UUID
 
 // The provider is never assumed to offer seek or atomic replacement.
 // Only encrypted copies enter app storage. Plain files cross bounded callbacks.
+internal class ExternalChange:Exception()
+
 class Provider(private val context: Context) : Streams {
     private val resolver = context.contentResolver
     private var input: InputStream? = null
@@ -87,6 +89,31 @@ class Provider(private val context: Context) : Streams {
         val target = create(document(uri, true), "SoroCrypt-" + UUID.randomUUID(), true)
         folders[""] = target
         marker = create(target, "INCOMPLETE-" + UUID.randomUUID(), false)
+    }
+    // A change detector over ciphertext only. The Rust core authenticates the vault.
+    fun stamp(tree:Uri,latest:Uri,keepGoing:()->Boolean):String{
+        val folder=document(tree,true).listFiles().singleOrNull{it.uri==latest}?:throw ExternalChange()
+        val files=folder.listFiles().sortedBy{it.name}
+        if(files.isEmpty())throw ExternalChange()
+        val digest=java.security.MessageDigest.getInstance("SHA-256")
+        val scratch=ByteArray(65536)
+        for(item in files){
+            val name=requireNotNull(item.name)
+            if(!item.isFile||name.startsWith("INCOMPLETE-"))throw ExternalChange()
+            digest.update(name.toByteArray(Charsets.UTF_8))
+            digest.update(0.toByte())
+            val fileHash=java.security.MessageDigest.getInstance("SHA-256")
+            requireNotNull(resolver.openInputStream(item.uri)).use{stream->
+                while(true){
+                    check(keepGoing())
+                    val n=stream.read(scratch)
+                    if(n<0)break
+                    fileHash.update(scratch,0,n)
+                }
+            }
+            digest.update(fileHash.digest())
+        }
+        return android.util.Base64.encodeToString(digest.digest(),android.util.Base64.NO_WRAP)
     }
     fun copyOut(file: File, keepGoing:()->Boolean={true}):Uri {
         val dir = folders.getValue("")

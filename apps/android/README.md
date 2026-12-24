@@ -28,7 +28,7 @@ Only use reviewed code in a trusted, interactive build account with SOROCRYPT_SI
 bash scripts/build-server.sh android-release
 ```
 
-The script removes both projects' signing variables for ordinary builds, including all. It supplies the SoroCrypt properties path only to the release Gradle subprocess. The Gradle script retains the four-variable legacy fallback for standalone builds. The server command requires the properties file. It checks signatures with apksigner before collecting APKs in artifacts/0.3.0-alpha. Verify signer identity independently before distribution.
+The script removes both projects' signing variables for ordinary builds, including all. It supplies the SoroCrypt properties path only to the release Gradle subprocess. The Gradle script retains the four-variable legacy fallback for standalone builds. The server command requires the properties file. It checks signatures with apksigner before collecting APKs in artifacts/0.3.1-alpha. Verify signer identity independently before distribution.
 
 ## Alpha 3 additions
 

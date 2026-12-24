@@ -27,21 +27,32 @@ internal class Registry(val context:Context,val device:DeviceUnlock){
         set(f,"favorite",null)
         set(f,"hidden","1")
     }
-    fun remove(f:File){device.remove(f);listOf("favorite","hidden","uri","state","latest").forEach{set(f,it,null)}}
+    private val fields=listOf("favorite","hidden","uri","state","latest","stamp")
+    fun remove(f:File){device.remove(f);fields.forEach{set(f,it,null)}}
+    fun renamed(from:File,to:File){
+        device.remove(from)
+        device.remove(to)
+        val change=prefs.edit()
+        for(field in fields){
+            change.putString("$field:${to.name}",get(from,field))
+            change.remove("$field:${from.name}")
+        }
+        check(change.commit())
+        revision++
+    }
     fun location(f:File)=get(f,"uri")?.let{Uri.parse(it)}
-    fun attach(f:File,uri:Uri){
-        try {
-            context.contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        }catch(_:SecurityException){ /* A temporary grant may still work. */ }
-        pending(f)
-        set(f,"uri",uri.toString())
-    }
     fun pending(f:File)=set(f,"state","pending")
-    fun saved(f:File,uri:Uri){
-        set(f,"latest",uri.toString())
-        set(f,"state","saved")
+    fun saved(f:File,tree:Uri,uri:Uri,stamp:String){
+        try {
+            context.contentResolver.takePersistableUriPermission(tree,Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }catch(_:SecurityException){ /* Some providers only grant temporary access. */ }
+        check(prefs.edit().putString("uri:${f.name}",tree.toString())
+            .putString("latest:${f.name}",uri.toString())
+            .putString("stamp:${f.name}",stamp)
+            .putString("state:${f.name}","saved").commit())
+        revision++
     }
-    fun failure(f:File,e:Exception)=set(f,"state",if(e is SecurityException)"expired" else "failed")
+    fun failure(f:File,e:Exception)=set(f,"state",when(e){is SecurityException->"expired";is ExternalChange->"conflict";else->"failed"})
 }
 
 @Composable

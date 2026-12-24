@@ -121,5 +121,21 @@
   "detailsVault": "Información de la bóveda",
   "bio": "Apertura biométrica en este dispositivo",
   "disableBio": "Desactivar apertura biométrica",
-  "bioError": "Usa la apertura normal y comprueba la biometría del dispositivo."
+  "bioError": "Usa la apertura normal y comprueba la biometría del dispositivo.",
+  "rename-vault": "Renombrar bóveda",
+  "relocate": "Cambiar ubicación de la bóveda",
+  "retain": "Cambio tras verificar. Se conserva el original.",
+  "editText": "Editar texto",
+  "readText": "Leer texto",
+  "save": "Guardar",
+  "discard": "¿Descartar cambios sin guardar?",
+  "readPDF": "Leer PDF",
+  "pdfError": "No se puede mostrar el PDF. Comprueba el formato y la protección.",
+  "textError": "Solo se admite texto UTF-8 sin caracteres nulos.",
+  "staleText": "La bóveda ha cambiado. Vuelve a abrir el documento.",
+  "conflict": "Cambió la versión externa. Se conserva la copia local. Elige destino.",
+  "docLimit": "Máximo 16 MiB para PDF y 1 MiB para texto",
+  "page": "Página",
+  "zoom": "Ampliación",
+  "draft": "Al bloquear se pierden los cambios sin guardar."
 }

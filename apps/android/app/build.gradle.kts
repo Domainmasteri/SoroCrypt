@@ -12,8 +12,8 @@ android {
         applicationId = "fi.sorola.sorocrypt"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0-alpha"
+        versionCode = 4
+        versionName = "0.3.1-alpha"
         ndk {
             abiFilters += "arm64-v8a"
             if (System.getenv("SOROCRYPT_EXTRA_ABIS") == "1") {

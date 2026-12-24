@@ -121,5 +121,21 @@
   "detailsVault": "Holvin tiedot",
   "bio": "Biometrinen avaus tällä laitteella",
   "disableBio": "Poista biometrinen avaus käytöstä",
-  "bioError": "Käytä tavallista avaustapaa. Tarkista laitteen biometria."
+  "bioError": "Käytä tavallista avaustapaa. Tarkista laitteen biometria.",
+  "rename-vault": "Nimeä holvi uudelleen",
+  "relocate": "Vaihda holvin sijaintia",
+  "retain": "Kohde vaihtuu tarkistuksen jälkeen. Alkuperäinen säilyy.",
+  "editText": "Muokkaa tekstiä",
+  "readText": "Lue teksti",
+  "save": "Tallenna",
+  "discard": "Hylätäänkö tallentamattomat muutokset?",
+  "readPDF": "Lue PDF",
+  "pdfError": "PDF ei avaudu. Tarkista muoto ja suojaus.",
+  "textError": "Vain UTF-8-teksti ilman nollamerkkejä on tuettu.",
+  "staleText": "Holvi on muuttunut. Avaa tiedosto uudelleen.",
+  "conflict": "Ulkoinen versio muuttui. Paikallinen kopio säilyi. Valitse kohde.",
+  "docLimit": "PDF enintään 16 MiB ja teksti 1 MiB",
+  "page": "Sivu",
+  "zoom": "Suurennus",
+  "draft": "Lukitus hävittää tallentamattomat muutokset."
 }

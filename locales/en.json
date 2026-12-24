@@ -121,5 +121,21 @@
   "detailsVault": "Vault details",
   "bio": "Biometric unlock on this device",
   "disableBio": "Disable biometric unlock",
-  "bioError": "Use your normal credentials. Check device biometrics."
+  "bioError": "Use your normal credentials. Check device biometrics.",
+  "rename-vault": "Rename vault",
+  "relocate": "Change vault location",
+  "retain": "Switch after verification. The original is kept.",
+  "editText": "Edit text",
+  "readText": "Read text",
+  "save": "Save",
+  "discard": "Discard unsaved changes?",
+  "readPDF": "Read PDF",
+  "pdfError": "Cannot display this PDF. Check format and protection.",
+  "textError": "Only UTF-8 text without null characters is supported.",
+  "staleText": "Vault changed. Reopen the document.",
+  "conflict": "External version changed. Local copy kept. Choose a destination.",
+  "docLimit": "Maximum 16 MiB for PDF and 1 MiB for text",
+  "page": "Page",
+  "zoom": "Zoom",
+  "draft": "Unsaved edits are discarded on lock."
 }

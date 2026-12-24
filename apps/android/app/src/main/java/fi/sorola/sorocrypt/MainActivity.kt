@@ -112,6 +112,7 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
     var dialog by remember { mutableStateOf("") }
     var items by remember { mutableStateOf(listOf<Entry>()) }
     var chosen by remember { mutableStateOf(setOf<String>()) }
+    var document by remember { mutableStateOf<String?>(null) }
     var preview by remember { mutableStateOf<String?>(null) }
     var dest by remember { mutableStateOf("") }
     var conflict by remember { mutableStateOf("cancel") }
@@ -127,7 +128,7 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
     var progress by remember { mutableFloatStateOf(0f) }
 
     fun navigate(path:String) { folder=path; query=""; chosen=emptySet(); preview=null }
-    fun run(op:String, uris:List<Uri> = emptyList(), file:File? = null) {
+    fun run(op:String, uris:List<Uri> = emptyList(), file:File? = null, draft:Draft?=null) {
         if (busy || host.generation != version) return
         if(op in listOf("create","rekey") && ((method=="password")!=(keyfile==null))){status="unlock";return}
         if ((op=="change-password"||(op in listOf("create","rekey")&&method!="key")) &&
@@ -140,6 +141,14 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
             keyfile=null
         }
         when(op){
+            "save-text"->{
+                val content=requireNotNull(draft)
+                params.put("other",content.path).put("revision",content.revision).put("text",content.text)
+            }
+            "rename-vault"->{
+                if(name.isBlank()){status="invalid";return}
+                params.put("name",if(name.endsWith(".soro"))name else "$name.soro").put("confirm",true)
+            }
             "move","duplicate"->params.put("op",if(op=="move")"move-to" else op)
                 .put("other",dest).put("paths",org.json.JSONArray(chosen)).put("name",name).put("conflict",conflict)
             "rename"->{
@@ -194,7 +203,7 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
         val selected=chosen.toList()
         val currentVault=vault
         val destination=if(op=="create")external else currentVault?.let{registry.location(it)}
-        val write=op in listOf("create","mkdir","files","tree","rename","move","duplicate","delete","change-password")
+        val write=op in listOf("save-text","create","mkdir","files","tree","rename","move","duplicate","delete","change-password")
         password=""; repeat=""; name=""; dialog=""; busy=true; progress=0f; status="busy"; preview=null
         scope.launch {
             try {
@@ -221,7 +230,7 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                             }
                             "convert","rekey" -> params.put("other",provider.local(currentName).path)
                             "external" -> {
-                                registry.attach(requireNotNull(currentVault),uris.single())
+                                check(!readonly)
                                 params.put("op","list")
                             }
                             "copy" -> {
@@ -234,11 +243,20 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                         if(version!=host.generation) return@withContext JSONObject().put("error","locked")
                         if(write && op!="create" && destination!=null)registry.pending(requireNotNull(currentVault))
                         val response=JSONObject(dispatch(params.toString(),provider))
+                        if(!response.has("error") && op=="rename-vault"){
+                            target=File(response.getString("location"))
+                            registry.renamed(requireNotNull(currentVault),requireNotNull(target))
+                        }
                         if(!response.has("error") && (op=="external" || (write && destination!=null))){
                             val local=requireNotNull(if(op=="create")target else currentVault)
                             try{
-                                if(op=="create")registry.attach(local,requireNotNull(destination))
-                                val where=requireNotNull(registry.location(local))
+                                val where=if(op=="external")uris.single() else requireNotNull(destination)
+                                val active={version==host.generation&&!stopped}
+                                if(op!="external" && op!="create"){
+                                    val previous=registry.get(local,"latest")?:throw ExternalChange()
+                                    val stamp=registry.get(local,"stamp")?:throw ExternalChange()
+                                    if(provider.stamp(where,Uri.parse(previous),active)!=stamp)throw ExternalChange()
+                                }
                                 val tmp=File(host.cacheDir,UUID.randomUUID().toString()+".soro")
                                 temporary=tmp
                                 val snapshot=request("convert").put("other",tmp.path).put("session",response.getString("session")).put("chunked",local.isDirectory)
@@ -247,7 +265,7 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                                 provider.prepare(where)
                                 val saved=provider.copyOut(tmp){version==host.generation&&!stopped}
                                 provider.finish(true)
-                                registry.saved(local,saved)
+                                registry.saved(local,where,saved,provider.stamp(where,saved,active))
                             }catch(e:Exception){
                                 registry.failure(local,e)
                                 provider.finish(false)
@@ -267,15 +285,16 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                 if(version!=host.generation)return@launch
                 when {
                     result.has("error") -> {
-                        status=result.getString("error")
-                        if(op=="destroy"||status=="locked"||status=="changed")host.lock()
+                        status=if(result.getString("error")=="limit"&&op=="save-text")"docLimit" else result.getString("error")
+                        if(op=="destroy"||status=="locked"||(status=="changed"&&op!="save-text"))host.lock()
                     }
                     op=="destroy"->{registry.remove(requireNotNull(currentVault));host.lock()}
                     op=="file"||op=="folder" -> { copied=target; status="done" }
 
                     else -> {
                         token=result.getString("session")
-                        if(op=="create"||op=="open"){
+                        if(op=="save-text")document=null
+                        if(op=="create"||op=="open"||op=="rename-vault"){
                             vault=target
                             vaultId=result.getString("vaultId")
                             previews=prefs.getBoolean("preview.$vaultId",false)
@@ -293,6 +312,7 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                 }
             } catch(e:Exception) {
                 if(e is CancellationException)throw e
+                if(op=="rename-vault")host.lock()
                 status=if(op in listOf("copy","selected","export"))"incomplete" else "io"
             } finally { busy=false }
         }
@@ -381,7 +401,7 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
     Column(Modifier.safeDrawingPadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
         bar {
             Image(painterResource(R.drawable.vault),null,Modifier.size(42.dp))
-            Text("SoroCrypt · 0.3.0-alpha",style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f).padding(start=8.dp))
+            Text("SoroCrypt · 0.3.1-alpha",style=MaterialTheme.typography.titleMedium,modifier=Modifier.weight(1f).padding(start=8.dp))
             if(token.isNotEmpty()||busy)Button(onClick={host.lock()}){Text(t("lock"))}
         }
         if(status.isNotEmpty())Text(t(status))
@@ -407,7 +427,7 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                 Text(vault?.name.orEmpty()+" / "+folder,Modifier.weight(1f),maxLines=2)
                 Options("⋮",buildList{
                     add(if(grid)"rows" else "grid");add("previews");add("listThumb");add("all");add("verify");add("copy")
-                    add("detailsVault");add("export");add("convert");if(!readonly){add("external");add("rekey");if(activeMethod=="password"){
+                    add("detailsVault");add("export");add("convert");if(!readonly){add("rename-vault");add("external");add("rekey");if(activeMethod=="password"){
                             add("change-password")
                             if(device.enabled(requireNotNull(vault)))add("disableBio")
                             else if(device.available())add("bio")
@@ -419,7 +439,9 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                         "listThumb"->listThumb=!listThumb
                         "all"->chosen=visible.map{it.path}.toSet()
                         "verify"->run(key)
-                        "copy","export","external"->pick(key)
+                        "copy","export"->pick(key)
+                        "external"->dialog=key
+                        "rename-vault"->{name=vault?.name.orEmpty().removeSuffix(".soro");dialog=key}
                         "disableBio"->{device.remove(requireNotNull(vault));status="done"}
                         "rekey"->{method="password";keyfile=null;chunked=vault?.isDirectory==true;dialog=key}
                         "convert"->{chunked=vault?.isFile==true;dialog=key}
@@ -452,6 +474,7 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                                 when{
                                     chosen.isNotEmpty()->toggle()
                                     e.dir->navigate(e.path)
+                                    documentKind(e.path)!=null->{status="";document=e.path}
                                     previews->preview=e.path
                                     else->toggle()
                                 }
@@ -473,9 +496,17 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
         }
     }
     fun dismiss(){keyfile=null;password="";repeat="";name="";dialog="";preview=null}
+    document?.let{path->key(path){
+        DocumentWindow(host,provider,token,path,readonly,busy,status,t,{document=null}){run("save-text",draft=it)}
+    }}
     preview?.let{Viewer(it,visible,images,t){path->preview=path}}
     if(dialog.isNotEmpty())AlertDialog(onDismissRequest={dismiss()},title={Text(t(dialog))},text={
         Column(Modifier.verticalScroll(rememberScrollState())){
+            if(dialog=="external")Text(t("retain"))
+            if(dialog=="rename-vault"){
+                OutlinedTextField(name,{name=it},label={Text(t("title"))},singleLine=true)
+                if(status=="invalid")Text(t(status))
+            }
             if(dialog=="create"){
                 Text(external?.lastPathSegment?:t("private"))
                 action("external"){pick("location")}
@@ -525,5 +556,5 @@ private fun VaultScreen(host: MainActivity, t: (String)->String, codes: List<Str
                 if(status=="mismatch")Text(t(status))
             }
         }
-    },confirmButton={action(when(dialog){"move"->"moveHere";"duplicate"->"copyHere";else->"ok"}){if(dialog=="detailsVault")dismiss() else run(dialog,file=vault)}},dismissButton={action("cancel"){dismiss()}})
+    },confirmButton={action(when(dialog){"move"->"moveHere";"duplicate"->"copyHere";else->"ok"}){if(dialog=="detailsVault")dismiss() else if(dialog=="external"){dismiss();pick("external")}else run(dialog,file=vault)}},dismissButton={action("cancel"){dismiss()}})
 }

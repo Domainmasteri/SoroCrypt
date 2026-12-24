@@ -121,5 +121,21 @@
   "detailsVault": "Tresordetails",
   "bio": "Biometrie auf diesem Gerät",
   "disableBio": "Biometrie deaktivieren",
-  "bioError": "Normale Entsperrung verwenden und Biometrie prüfen."
+  "bioError": "Normale Entsperrung verwenden und Biometrie prüfen.",
+  "rename-vault": "Tresor umbenennen",
+  "relocate": "Tresor verschieben",
+  "retain": "Wechsel nach Prüfung. Original bleibt erhalten.",
+  "editText": "Text bearbeiten",
+  "readText": "Text lesen",
+  "save": "Speichern",
+  "discard": "Ungespeicherte Änderungen verwerfen?",
+  "readPDF": "PDF lesen",
+  "pdfError": "PDF nicht lesbar. Format und Schutz prüfen.",
+  "textError": "Nur UTF-8-Text ohne Nullzeichen wird unterstützt.",
+  "staleText": "Tresor geändert. Datei erneut öffnen.",
+  "conflict": "Externe Version geändert. Lokale Kopie bleibt. Ziel wählen.",
+  "docLimit": "Maximal 16 MiB für PDF und 1 MiB für Text",
+  "page": "Seite",
+  "zoom": "Zoom",
+  "draft": "Sperren verwirft ungespeicherte Änderungen."
 }
